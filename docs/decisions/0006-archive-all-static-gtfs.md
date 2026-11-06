@@ -9,6 +9,7 @@ VBB publishes a new timetable zip about twice a week (65 MB on 2026-10-30). Real
 - The loader checks the zip once a day. When the sha256 is new, it saves the zip as `data/gtfs/{date}_{hash}.zip`, adds a `gtfs_feed` row and loads the tables tagged with that feed ID.
 - Zips are never deleted and are synced to object storage.
 - In Postgres I keep agency, route, stop, trip and calendar data for every version. Only old `stop_times` may be dropped, since they can be reloaded from the zip.
+- Update 2026-11-06: VBB's site now blocks automated downloads (see data-sources.md). Until I have an approved way, I download the zip in a browser and the loader takes it from `data/gtfs/inbox/`. How it's loaded is in 0012.
 
 ## Alternatives
 - Keep only the current version: old trip IDs lose their meaning.

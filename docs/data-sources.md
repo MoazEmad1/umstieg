@@ -8,13 +8,20 @@ All data used here is from VBB Verkehrsverbund Berlin-Brandenburg GmbH, licensed
 
 VBB publishes the full timetable as a GTFS zip at `https://unternehmen.vbb.de/gtfs`. The old link on vbb.de redirects to their datasets page.
 
-- The zip was 65,302,459 bytes (measured). I haven't unpacked it yet. I expect a few hundred MB, mostly `stop_times.txt`.
-- It's updated "2x wöchentlich", with no fixed days. The page doesn't give a validity window, so I'll read it from `feed_info.txt` / `calendar.txt`.
+- The zip was 65,302,459 bytes (measured).
+- It's updated "2x wöchentlich", with no fixed days. The page doesn't give a validity window.
 - The license is CC BY 4.0. VBB gives no warranty and says the data may contain errors or be incomplete.
 - There's also a `gtfs-flex` variant with on-demand services. I don't use it.
 - VBB keeps yearly archives for 2010–2024. https://vbb-gtfs.jannisr.de/ (community, not official) keeps daily snapshots. That could help back-fill old versions later, but it asks people not to cause heavy traffic.
 
 Because the timetable changes twice a week and realtime trip IDs refer to a specific version, I archive every zip I download (ADR 0006).
+
+The download worked with curl on 2026-10-30. On 2026-11-06 the same request got HTTP 403 with Cloudflare error 1010, from my laptop and from the VM, and so did the datasets page. The community mirror's newest copy is from 2026-10-30 too. A download in the browser still works. I have no copy of any version older than the one below.
+
+That zip, downloaded 2026-11-06:
+- 84,657,543 bytes, 650 MB unpacked: mostly `stop_times.txt` (411 MB) and `shapes.txt` (196 MB).
+- No `feed_info.txt`. `calendar.txt` runs from 2026-11-03 to 2027-12-11.
+- 33 agencies, 1,274 routes, 42,290 stops, 264,106 trips, 5.85 million stop times, 166,509 calendar dates and 52,922 transfers.
 
 ## Realtime feed (GTFS-Realtime)
 
@@ -84,7 +91,8 @@ Both sources I use in Phase 1 are CC BY 4.0. A public repo, a blog post and a da
 3. Does the feed keep updates for stops a trip has already passed, or drop them? Measured on 2026-11-02: it keeps them, but 11.6% of them still change more than 10 minutes after departure. Measured on 2026-11-04 ([experiment 0002](experiments/0002-settled-stops.md)): about one in ten moves by a minute or more after that, mostly by 1–5 minutes, in both directions.
 4. How often are `start_date` and `stop_sequence` missing? Measured on 2026-11-02: `start_date` never, `stop_sequence` in 1.25% of stop updates.
 5. Which static version are realtime trip IDs matched against at a given moment? I assume the current one.
-6. How big is the static GTFS unpacked, and how many rows does each table have?
+6. How big is the static GTFS unpacked, and how many rows does each table have? Answered above for the 2026-11-06 download.
+7. Is there an approved way to download the timetable automatically again?
 
 ## Sources
 

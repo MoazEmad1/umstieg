@@ -13,3 +13,4 @@ Short records of why things are the way they are. I don't add a new tool or serv
 - [0009](0009-project-positioning.md) What umstieg is for
 - [0010](0010-rclone-archive-sync.md) Copy raw files to object storage with rclone (superseded by 0011)
 - [0011](0011-free-hosting-azure-hugging-face.md) Free hosting with Azure for Students and Hugging Face
+- [0012](0012-loading-static-gtfs.md) Loading the static timetable
