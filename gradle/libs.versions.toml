@@ -4,6 +4,7 @@ testcontainers = "2.0.5"
 gtfs-realtime-bindings = "0.2.0"
 commons-compress = "1.28.0"
 zstd-jni = "1.5.7-25"
+commons-csv = "1.14.1"
 
 [libraries]
 spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -11,6 +12,7 @@ testcontainers-bom = { module = "org.testcontainers:testcontainers-bom", version
 gtfs-realtime-bindings = { module = "org.mobilitydata:gtfs-realtime-bindings", version.ref = "gtfs-realtime-bindings" }
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commons-compress" }
 zstd-jni = { module = "com.github.luben:zstd-jni", version.ref = "zstd-jni" }
+commons-csv = { module = "org.apache.commons:commons-csv", version.ref = "commons-csv" }
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
 testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
 
