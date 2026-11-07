@@ -11,6 +11,8 @@ testcontainers-bom = { module = "org.testcontainers:testcontainers-bom", version
 gtfs-realtime-bindings = { module = "org.mobilitydata:gtfs-realtime-bindings", version.ref = "gtfs-realtime-bindings" }
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commons-compress" }
 zstd-jni = { module = "com.github.luben:zstd-jni", version.ref = "zstd-jni" }
+testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
+testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }

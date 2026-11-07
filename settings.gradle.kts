@@ -15,3 +15,6 @@ dependencyResolutionManagement {
 
 include("collector")
 project(":collector").projectDir = file("services/collector")
+
+include("gtfs-loader")
+project(":gtfs-loader").projectDir = file("services/gtfs-loader")
