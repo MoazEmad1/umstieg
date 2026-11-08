@@ -1,8 +1,3 @@
-NOTICE:  relation "x0003_trip" already exists, skipping
-CREATE TABLE
-NOTICE:  relation "x0003_stop" already exists, skipping
-CREATE TABLE
-CREATE FUNCTION
 P1 trips whose trip_id is in the timetable
     day     | trips | matched |  pct  
 ------------+-------+---------+-------

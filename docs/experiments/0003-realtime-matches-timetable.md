@@ -40,7 +40,7 @@ If a prediction is wrong, I write down why I think it was, and I don't change th
 
 ## Results
 
-I exported both days with `make trip-export`, loaded the two CSVs per day into scratch tables next to feed 1, and ran [queries.sql](0003/queries.sql). The full output is in [output.txt](0003/output.txt). On 6 November the feed had 72,931 distinct trips and 1,564,546 distinct stop updates.
+For each day I ran `make trip-export ARCHIVE=...` and `make trip-load DAY=...`, which puts the two CSVs into scratch tables next to feed 1 ([load.sql](0003/load.sql)). `make trip-report` then runs [queries.sql](0003/queries.sql) and writes [output.txt](0003/output.txt). On 6 November the feed had 72,931 distinct trips and 1,564,546 distinct stop updates.
 
 - P1 wrong. 79.34% of trips (57,860 of 72,931) have a `trip_id` that's in the timetable.
 - P2 right. 99.98% of matched trips run on their `start_date`. 11 don't.

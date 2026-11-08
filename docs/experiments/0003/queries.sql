@@ -1,6 +1,3 @@
-CREATE TABLE IF NOT EXISTS x0003_trip (day date, trip_id text, start_date text, route_id text);
-CREATE TABLE IF NOT EXISTS x0003_stop (day date, trip_id text, start_date text, stop_sequence integer, stop_id text);
-
 CREATE OR REPLACE FUNCTION x0003_runs(feed bigint, service text, d date) RETURNS boolean AS $$
     SELECT CASE
         WHEN EXISTS (SELECT 1 FROM gtfs_calendar_date

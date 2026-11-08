@@ -1,4 +1,4 @@
-.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export
+.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export trip-load trip-report
 
 up: .env
 	docker compose up -d --wait
@@ -46,6 +46,20 @@ analyse: .env
 trip-export: .env
 	test -n "$(ARCHIVE)"
 	ARCHIVE=$(ARCHIVE) docker compose --profile trip-export run --rm trip-export
+
+trip-load: .env
+	test -n "$(DAY)"
+	docker compose up -d --wait postgres
+	docker compose run --rm --no-deps \
+		-v ./data/export/production-$(DAY)-trips.csv:/export/trips.csv:ro \
+		-v ./data/export/production-$(DAY)-stops.csv:/export/stops.csv:ro \
+		-v ./docs/experiments/0003:/sql:ro --entrypoint sh postgres \
+		-c 'PGPASSWORD="$$POSTGRES_PASSWORD" psql -q -v ON_ERROR_STOP=1 -h postgres -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -v day=$(DAY) -f /sql/load.sql'
+
+trip-report: .env
+	docker compose up -d --wait postgres
+	docker compose run --rm --no-deps -v ./docs/experiments/0003:/sql:ro --entrypoint sh postgres \
+		-c 'PGPASSWORD="$$POSTGRES_PASSWORD" psql -q -v ON_ERROR_STOP=1 -h postgres -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -f /sql/queries.sql' > docs/experiments/0003/output.txt
 
 gtfs-load: .env
 	mkdir -p data/gtfs/inbox
