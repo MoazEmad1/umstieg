@@ -90,7 +90,7 @@ Both sources I use in Phase 1 are CC BY 4.0. A public repo, a blog post and a da
 2. How are platform changes represented, if at all?
 3. Does the feed keep updates for stops a trip has already passed, or drop them? Measured on 2026-11-02: it keeps them, but 11.6% of them still change more than 10 minutes after departure. Measured on 2026-11-04 ([experiment 0002](experiments/0002-settled-stops.md)): about one in ten moves by a minute or more after that, mostly by 1–5 minutes, in both directions.
 4. How often are `start_date` and `stop_sequence` missing? Measured on 2026-11-02: `start_date` never, `stop_sequence` in 1.25% of stop updates.
-5. Which static version are realtime trip IDs matched against at a given moment? I assume the current one.
+5. Which static version are realtime trip IDs matched against at a given moment? I assumed the current one. Measured on 2026-11-06 ([experiment 0003](experiments/0003-realtime-matches-timetable.md)): the feed switched to a newer version than the one on VBB's site that day, and 21% of its trips weren't in my zip.
 6. How big is the static GTFS unpacked, and how many rows does each table have? Answered above for the 2026-11-06 download.
 7. Is there an approved way to download the timetable automatically again?
 

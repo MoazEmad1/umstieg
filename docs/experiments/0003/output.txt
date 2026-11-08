@@ -1,0 +1,98 @@
+NOTICE:  relation "x0003_trip" already exists, skipping
+CREATE TABLE
+NOTICE:  relation "x0003_stop" already exists, skipping
+CREATE TABLE
+CREATE FUNCTION
+P1 trips whose trip_id is in the timetable
+    day     | trips | matched |  pct  
+------------+-------+---------+-------
+ 2026-11-04 | 61026 |   57365 | 94.00
+ 2026-11-06 | 72931 |   57860 | 79.34
+(2 rows)
+
+P2 matched trips that run on their start_date
+    day     | matched | runs  |  pct   
+------------+---------+-------+--------
+ 2026-11-04 |   57365 | 57365 | 100.00
+ 2026-11-06 |   57860 | 57849 |  99.98
+(2 rows)
+
+P3 stop updates whose stop_id is in the timetable
+    day     |  stops  | matched |  pct  
+------------+---------+---------+-------
+ 2026-11-04 | 1293359 | 1275570 | 98.62
+ 2026-11-06 | 1564546 | 1542612 | 98.60
+(2 rows)
+
+P4 stop updates with the same stop_id as the timetable at that stop_sequence
+    day     |  stops  |  same   |  pct  | no_such_sequence | same_station | other_station 
+------------+---------+---------+-------+------------------+--------------+---------------
+ 2026-11-04 | 1219522 | 1219436 | 99.99 |                0 |           64 |            22
+ 2026-11-06 | 1212253 | 1212165 | 99.99 |                0 |           16 |            72
+(2 rows)
+
+Unmatched trips by the route_type of their route_id
+    day     | route_type | trips 
+------------+------------+-------
+ 2026-11-04 |        109 |  1336
+ 2026-11-04 |        700 |  1221
+ 2026-11-04 |        100 |  1004
+ 2026-11-04 |        106 |    90
+ 2026-11-04 |        900 |     8
+ 2026-11-04 |        400 |     2
+ 2026-11-06 |        700 |  9007
+ 2026-11-06 |        900 |  2286
+ 2026-11-06 |        109 |  2047
+ 2026-11-06 |        100 |  1054
+ 2026-11-06 |        400 |   677
+(11 rows)
+
+Trips by start_date
+    day     | start_date | trips 
+------------+------------+-------
+ 2026-11-04 | 20261103   |  1301
+ 2026-11-04 | 20261104   | 53786
+ 2026-11-04 | 20261105   |  5936
+ 2026-11-04 | 20261106   |     3
+ 2026-11-06 | 20261105   |  1298
+ 2026-11-06 | 20261106   | 65896
+ 2026-11-06 | 20261107   |  5737
+(7 rows)
+
+Unmatched trips with a trip_id above the largest one in the timetable
+    day     | above_max | unmatched 
+------------+-----------+-----------
+ 2026-11-04 |         0 |      3661
+ 2026-11-06 |     14795 |     15071
+(2 rows)
+
+Unmatched trips by start_date
+    day     | start_date | unmatched | trips 
+------------+------------+-----------+-------
+ 2026-11-04 | 20261103   |       126 |  1301
+ 2026-11-04 | 20261104   |      3432 | 53786
+ 2026-11-04 | 20261105   |       103 |  5936
+ 2026-11-04 | 20261106   |         0 |     3
+ 2026-11-06 | 20261105   |         0 |  1298
+ 2026-11-06 | 20261106   |     12558 | 65896
+ 2026-11-06 | 20261107   |      2513 |  5737
+(7 rows)
+
+Stop updates by whether the stop_id starts with de:
+    day     | de_prefix | unmatched |  stops  
+------------+-----------+-----------+---------
+ 2026-11-04 | f         |     17789 |   19373
+ 2026-11-04 | t         |         0 | 1273986
+ 2026-11-06 | f         |     21934 |   23725
+ 2026-11-06 | t         |         0 | 1540821
+(4 rows)
+
+Stop IDs without de: by whether they have a stop_sequence
+    day     | no_sequence | unmatched | stops 
+------------+-------------+-----------+-------
+ 2026-11-04 | f           | f         |  1584
+ 2026-11-04 | t           | t         | 17789
+ 2026-11-06 | f           | f         |  1791
+ 2026-11-06 | t           | t         | 21934
+(4 rows)
+

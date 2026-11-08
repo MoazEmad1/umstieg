@@ -1,6 +1,6 @@
 # 0003: Do realtime trips match the timetable?
 
-Status: predictions written · 2026-11-08.
+Status: predictions written · 2026-11-08. Results added 2026-11-08.
 
 ## Why
 
@@ -37,3 +37,29 @@ A small export in the collector writes every distinct (trip, start date, stop se
 Next to the judged numbers I'll print, without judging them: unmatched trips by `route_id` if the feed sets one, the share of P4 mismatches that are a platform change at the same station, and the same four numbers for 2026-11-04, when it's less clear which timetable was live.
 
 If a prediction is wrong, I write down why I think it was, and I don't change the thresholds.
+
+## Results
+
+I exported both days with `make trip-export`, loaded the two CSVs per day into scratch tables next to feed 1, and ran [queries.sql](0003/queries.sql). The full output is in [output.txt](0003/output.txt). On 6 November the feed had 72,931 distinct trips and 1,564,546 distinct stop updates.
+
+- P1 wrong. 79.34% of trips (57,860 of 72,931) have a `trip_id` that's in the timetable.
+- P2 right. 99.98% of matched trips run on their `start_date`. 11 don't.
+- P3 wrong, narrowly. 98.60% of stop updates have a `stop_id` that's in the timetable.
+- P4 right. 99.99% of 1,212,253 stop updates have the timetable's stop at that sequence. Every sequence exists. Of the 88 that differ, 16 are another platform of the same station and 72 are a different station.
+
+Two right, two wrong. For 4 November, which isn't judged: P1 94.00%, P2 100.00%, P3 98.62%, P4 99.99%.
+
+Unmatched trips on 6 November by the route type of their `route_id`: bus 9,007, tram 2,286, S-Bahn 2,047, regional rail 1,054, U-Bahn 677.
+
+## Why the wrong ones were wrong
+
+P1: the feed wasn't matched against my timetable on 6 November. 14,795 of the 15,071 unmatched trips have a `trip_id` higher than any in the zip. No trip starting on 5 November is unmatched, but 12,558 starting on 6 November and 2,513 starting on 7 November are. So VBB switched to a newer version around the start of 6 November, and the zip I downloaded in the browser that day was already the older one. On 4 November, with no newer IDs, 94% matched, just under the threshold. I haven't looked at what those 3,661 misses are.
+
+P3: every stop ID that starts with `de:` is in the timetable, on both days. All the misses are IDs without that prefix, like `900162001`, which look like bare station numbers. They're exactly the stop updates without a `stop_sequence`: 21,934 on 6 November, every one of them unmatched. The 1,791 IDs without the prefix that do have a sequence are all in the timetable. So when the feed can't place a stop in the trip, it also gives it an ID I can't join.
+
+## What this changes
+
+- Realtime and static are only joinable when I have the version that was live. One zip a week isn't enough; I need every version, and at the moment I can only get them by hand.
+- The trip ID is a good guide to which version a trip came from, since IDs only seem to grow. I can use that to flag trips matched against a version I don't have.
+- Where a trip does match, the stop sequence and stop are reliable, so P4 needs no workaround in Phase 2.
+- Stop IDs without the `de:` prefix need their own handling before they can be joined.
