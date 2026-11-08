@@ -75,6 +75,13 @@ class CollectorConfiguration {
         return new AnalyseRunner(archive);
     }
 
+    @Bean
+    @ConditionalOnProperty("collector.export.archive")
+    ExportRunner exportRunner(@Value("${collector.export.archive}") Path archive,
+            @Value("${collector.export.dir:data/export}") Path outputDir) {
+        return new ExportRunner(archive, outputDir);
+    }
+
     @Bean(destroyMethod = "shutdownNow")
     @ConditionalOnBooleanProperty(name = "collector.polling-enabled", matchIfMissing = true)
     ScheduledExecutorService pollingExecutor(List<SourcePoller> pollers) {

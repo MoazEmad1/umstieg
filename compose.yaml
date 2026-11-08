@@ -89,6 +89,19 @@ services:
       - --collector.polling-enabled=false
       - --collector.analyse.archive=/data/${ARCHIVE:-}
 
+  trip-export:
+    image: ghcr.io/moazemad1/umstieg-collector:${COLLECTOR_TAG:-latest}
+    profiles: [trip-export]
+    environment:
+      FEED_USER_AGENT: ${FEED_USER_AGENT:?set FEED_USER_AGENT in .env}
+      JAVA_TOOL_OPTIONS: -Xmx2g
+    volumes:
+      - ./data:/data
+    command:
+      - --collector.polling-enabled=false
+      - --collector.export.archive=/data/${ARCHIVE:-}
+      - --collector.export.dir=/data/export
+
   gtfs-loader:
     build:
       context: .
