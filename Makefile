@@ -1,4 +1,4 @@
-.PHONY: up down clean logs test collector collector-pull pack upload download analyse
+.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load
 
 up: .env
 	docker compose up -d --wait
@@ -42,6 +42,10 @@ download: .env
 analyse: .env
 	test -n "$(ARCHIVE)"
 	ARCHIVE=$(ARCHIVE) docker compose --profile analyse run --rm analyse
+
+gtfs-load: .env
+	mkdir -p data/gtfs/inbox
+	docker compose --profile gtfs-load run --rm --build gtfs-loader
 
 .env:
 	cp .env.example .env

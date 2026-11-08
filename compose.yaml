@@ -89,6 +89,27 @@ services:
       - --collector.polling-enabled=false
       - --collector.analyse.archive=/data/${ARCHIVE:-}
 
+  gtfs-loader:
+    build:
+      context: .
+      dockerfile: services/gtfs-loader/Dockerfile
+    image: umstieg-gtfs-loader
+    profiles: [gtfs-load]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-umstieg}
+      POSTGRES_USER: ${POSTGRES_USER:-umstieg}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      JAVA_TOOL_OPTIONS: -Xmx512m
+    volumes:
+      - ./data/gtfs:/data/gtfs
+    command:
+      - --gtfs-loader.inbox-dir=/data/gtfs/inbox
+      - --gtfs-loader.archive-dir=/data/gtfs
+
   upload:
     build: services/upload
     image: umstieg-upload

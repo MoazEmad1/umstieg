@@ -21,7 +21,7 @@ The download worked with curl on 2026-10-30. On 2026-11-06 the same request got 
 That zip, downloaded 2026-11-06:
 - 84,657,543 bytes, 650 MB unpacked: mostly `stop_times.txt` (411 MB) and `shapes.txt` (196 MB).
 - No `feed_info.txt`. `calendar.txt` runs from 2026-11-03 to 2027-12-11.
-- 33 agencies, 1,274 routes, 42,290 stops, 264,106 trips, 5.85 million stop times, 166,509 calendar dates and 52,922 transfers.
+- 32 agencies, 1,273 routes, 42,289 stops, 264,105 trips, 3,185 calendar entries, 166,508 calendar dates, 52,921 transfers and 5.85 million stop times. (I first wrote each count one too high because I counted the header lines.)
 
 ## Realtime feed (GTFS-Realtime)
 

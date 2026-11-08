@@ -20,3 +20,5 @@ The loader from 0006 has to put a 650 MB unpacked timetable into Postgres twice 
 
 ## Consequences
 Two new libraries in the build. The schema now lives in migrations, and rt-sink will add its tables the same way. Loading a version should take about a minute, which I'll check on the real zip.
+
+Update 2026-11-07: the 2026-11-06 zip loaded in 28 seconds on my laptop, and the database was 1 GB afterwards. At two versions a week that's too much to keep every version's stop times, so dropping old partitions (0006) will be needed soon.

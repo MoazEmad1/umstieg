@@ -165,7 +165,7 @@ public class GtfsLoader {
         return table.file() + " line " + (record.getRecordNumber() + 1);
     }
 
-    private static String sha256(Path file) throws IOException {
+    static String sha256(Path file) throws IOException {
         MessageDigest digest;
         try {
             digest = MessageDigest.getInstance("SHA-256");
