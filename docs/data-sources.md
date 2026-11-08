@@ -92,7 +92,7 @@ Both sources I use in Phase 1 are CC BY 4.0. A public repo, a blog post and a da
 4. How often are `start_date` and `stop_sequence` missing? Measured on 2026-11-02: `start_date` never, `stop_sequence` in 1.25% of stop updates.
 5. Which static version are realtime trip IDs matched against at a given moment? I assumed the current one. Measured on 2026-11-06 ([experiment 0003](experiments/0003-realtime-matches-timetable.md)): the feed switched to a newer version than the one on VBB's site that day, and 21% of its trips weren't in my zip.
 6. How big is the static GTFS unpacked, and how many rows does each table have? Answered above for the 2026-11-06 download.
-7. Is there an approved way to download the timetable automatically again?
+7. Is there an approved way to download the timetable automatically again? I asked VBB on 2026-11-08, together with whether older versions are available and how to tell which version the realtime feed uses.
 
 ## Sources
 
