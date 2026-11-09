@@ -5,6 +5,7 @@ plugins {
 
 dependencies {
     implementation(platform(libs.spring.boot.dependencies))
+    implementation(project(":feed-archive"))
     implementation("org.springframework.boot:spring-boot-starter-kafka")
 
     testImplementation(platform(libs.testcontainers.bom))

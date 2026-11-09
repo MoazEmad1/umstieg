@@ -9,4 +9,8 @@ dependencies {
     api("tools.jackson.core:jackson-databind")
     implementation(libs.commons.compress)
     implementation(libs.zstd.jni)
+
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testImplementation("org.assertj:assertj-core")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
