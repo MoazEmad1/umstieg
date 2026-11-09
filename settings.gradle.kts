@@ -19,5 +19,8 @@ project(":collector").projectDir = file("services/collector")
 include("gtfs-loader")
 project(":gtfs-loader").projectDir = file("services/gtfs-loader")
 
+include("rt-publisher")
+project(":rt-publisher").projectDir = file("services/rt-publisher")
+
 include("feed-archive")
 project(":feed-archive").projectDir = file("libs/feed-archive")
