@@ -6,5 +6,6 @@
 !gradle.properties
 !buildSrc/
 !services/
+!libs/
 **/build/
 **/.gradle/

@@ -24,6 +24,9 @@ import com.google.transit.realtime.GtfsRealtime.TripUpdate.StopTimeUpdate;
 
 import tools.jackson.databind.json.JsonMapper;
 
+import io.github.moazemad1.umstieg.feedarchive.ArchivedSnapshot;
+import io.github.moazemad1.umstieg.feedarchive.SnapshotMetadata;
+
 class DayAnalysisTest {
 
     private static final Instant START = Instant.parse("2026-11-02T08:00:00Z");

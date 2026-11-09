@@ -8,6 +8,8 @@ import org.springframework.boot.ApplicationRunner;
 
 import tools.jackson.databind.json.JsonMapper;
 
+import io.github.moazemad1.umstieg.feedarchive.ArchivedSnapshot;
+
 public class AnalyseRunner implements ApplicationRunner {
 
     private final Path archive;

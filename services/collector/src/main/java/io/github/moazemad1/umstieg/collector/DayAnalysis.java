@@ -11,6 +11,9 @@ import com.google.transit.realtime.GtfsRealtime.FeedEntity;
 import com.google.transit.realtime.GtfsRealtime.TripUpdate;
 import com.google.transit.realtime.GtfsRealtime.TripUpdate.StopTimeUpdate;
 
+import io.github.moazemad1.umstieg.feedarchive.ArchivedSnapshot;
+import io.github.moazemad1.umstieg.feedarchive.SnapshotMetadata;
+
 public class DayAnalysis {
 
     static final Duration STALE_AGE = Duration.ofMinutes(5);

@@ -10,6 +10,8 @@ import org.springframework.boot.ApplicationRunner;
 
 import tools.jackson.databind.json.JsonMapper;
 
+import io.github.moazemad1.umstieg.feedarchive.ArchivedSnapshot;
+
 public class ExportRunner implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(ExportRunner.class);

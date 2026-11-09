@@ -1,4 +1,4 @@
-package io.github.moazemad1.umstieg.collector;
+package io.github.moazemad1.umstieg.feedarchive;
 
 import java.io.BufferedInputStream;
 import java.io.IOException;

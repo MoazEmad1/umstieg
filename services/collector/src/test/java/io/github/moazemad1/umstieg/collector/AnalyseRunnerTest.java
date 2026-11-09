@@ -15,6 +15,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 import tools.jackson.databind.json.JsonMapper;
 
+import io.github.moazemad1.umstieg.feedarchive.SnapshotMetadata;
+
 class AnalyseRunnerTest {
 
     @TempDir

@@ -19,6 +19,8 @@ import com.google.transit.realtime.GtfsRealtime.TripDescriptor;
 import com.google.transit.realtime.GtfsRealtime.TripUpdate;
 import com.google.transit.realtime.GtfsRealtime.TripUpdate.StopTimeUpdate;
 
+import io.github.moazemad1.umstieg.feedarchive.ArchivedSnapshot;
+
 class TripStopExportTest {
 
     @TempDir

@@ -13,6 +13,8 @@ import java.util.zip.GZIPOutputStream;
 
 import tools.jackson.databind.json.JsonMapper;
 
+import io.github.moazemad1.umstieg.feedarchive.SnapshotMetadata;
+
 public class SnapshotWriter {
 
     private static final DateTimeFormatter DAY_DIR = DateTimeFormatter.ofPattern("yyyy/MM/dd").withZone(ZoneOffset.UTC);
@@ -34,12 +36,28 @@ public class SnapshotWriter {
             writeAtomically(snapshot, result.gzipped() ? result.body() : gzip(result.body()));
             snapshotFile = snapshot.getFileName().toString();
         }
-        return writeMetadata(base, SnapshotMetadata.of(result, summary, snapshotFile));
+        return writeMetadata(base, metadata(result, summary, snapshotFile));
     }
 
     public Path writeFailure(String source, Instant fetchedAt, Exception error) throws IOException {
         Path base = freeBaseName(source, fetchedAt);
-        return writeMetadata(base, SnapshotMetadata.failure(source, fetchedAt.toString(), error.toString()));
+        return writeMetadata(base, new SnapshotMetadata(
+                source, fetchedAt.toString(), null, null, null, null, null, null, null, null, error.toString()));
+    }
+
+    private static SnapshotMetadata metadata(FetchResult result, FeedSummary summary, String snapshotFile) {
+        return new SnapshotMetadata(
+                result.source(),
+                result.fetchedAt().toString(),
+                result.status(),
+                result.latency().toMillis(),
+                result.etag().orElse(null),
+                result.contentEncoding().orElse(null),
+                (long) result.body().length,
+                summary.feedTimestamp().map(Object::toString).orElse(null),
+                summary.entityCount(),
+                snapshotFile,
+                summary.parseError().orElse(null));
     }
 
     private Path writeMetadata(Path base, SnapshotMetadata metadata) throws IOException {
