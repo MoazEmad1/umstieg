@@ -123,6 +123,23 @@ services:
       - --gtfs-loader.inbox-dir=/data/gtfs/inbox
       - --gtfs-loader.archive-dir=/data/gtfs
 
+  rt-publisher:
+    build:
+      context: .
+      dockerfile: services/rt-publisher/Dockerfile
+    image: umstieg-rt-publisher
+    profiles: [replay]
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      JAVA_TOOL_OPTIONS: -Xmx512m
+    volumes:
+      - ./data:/data:ro
+    command:
+      - --rt-publisher.replay.path=/data/${REPLAY:-}
+
   upload:
     build: services/upload
     image: umstieg-upload

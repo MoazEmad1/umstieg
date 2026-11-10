@@ -1,4 +1,4 @@
-.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export trip-load trip-report
+.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export trip-load trip-report replay
 
 up: .env
 	docker compose up -d --wait
@@ -60,6 +60,10 @@ trip-report: .env
 	docker compose up -d --wait postgres
 	docker compose run --rm --no-deps -v ./docs/experiments/0003:/sql:ro --entrypoint sh postgres \
 		-c 'PGPASSWORD="$$POSTGRES_PASSWORD" psql -q -v ON_ERROR_STOP=1 -h postgres -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -f /sql/queries.sql' > docs/experiments/0003/output.txt
+
+replay: .env
+	test -n "$(REPLAY)"
+	REPLAY=$(REPLAY) docker compose --profile replay run --rm --build rt-publisher
 
 gtfs-load: .env
 	mkdir -p data/gtfs/inbox
