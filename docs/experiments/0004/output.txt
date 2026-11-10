@@ -1,0 +1,17 @@
+Run 1, no compression, 2026-11-10
+/data/download/production/2026/production-2026-11-06.tar.zst replayed snapshots=1440 tripUpdates=11178438 deadLetters=0 in 236s
+vbb.gtfsrt.trip-updates.v1 end offsets summed: 11178438
+vbb.gtfsrt.snapshots.v1 end offsets summed: 1440
+vbb.gtfsrt.trip-updates.v1.dlq end offsets summed: 0
+trip-updates partitions on disk: 13037212306 bytes
+exit code 0
+
+Sidecars in the archive: 1440, entityCount summed: 11178438
+
+Run 2, compression-type=zstd, empty Kafka again, 2026-11-10
+/data/download/production/2026/production-2026-11-06.tar.zst replayed snapshots=1440 tripUpdates=11178438 deadLetters=0 in 221s
+vbb.gtfsrt.trip-updates.v1 end offsets summed: 11178438
+vbb.gtfsrt.snapshots.v1 end offsets summed: 1440
+vbb.gtfsrt.trip-updates.v1.dlq end offsets summed: 0
+trip-updates partitions on disk: 2994518954 bytes
+exit code 0
