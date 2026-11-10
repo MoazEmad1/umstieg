@@ -26,3 +26,5 @@ Each change row also stores the snapshot ID and the static GTFS version that was
 
 ## Consequences
 Replays and redeliveries don't create new rows, and tests will check that. The key fallbacks are provisional until I measure how often the fields are missing. Before I design Phase 2 labels I need to know whether the feed drops stops a trip has already passed.
+
+Update 2026-11-10: 0014 adds a fetch-time check to the change detection, drops the timetable version from change rows, and adds the same tables for trip-level state.
