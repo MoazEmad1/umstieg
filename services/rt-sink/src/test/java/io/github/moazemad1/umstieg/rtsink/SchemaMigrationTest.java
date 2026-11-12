@@ -1,0 +1,60 @@
+package io.github.moazemad1.umstieg.rtsink;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+@SpringBootTest
+@Testcontainers
+class SchemaMigrationTest {
+
+    @Container
+    @ServiceConnection
+    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.6").withInitScript("existing-schema.sql");
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Test
+    void migratesNextToTheTimetableTables() {
+        var tables = jdbc.queryForList(
+                "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT LIKE '%\\_2%'",
+                String.class);
+
+        assertThat(tables).containsExactlyInAnyOrder(
+                "gtfs_feed", "flyway_rt_sink_history", "rt_snapshot", "rt_trip_latest", "rt_trip_change",
+                "rt_stop_time_latest", "rt_stop_time_change");
+    }
+
+    @Test
+    void partitionsStopTimesByServiceDate() {
+        var strategies = jdbc.queryForList(
+                "SELECT partstrat FROM pg_partitioned_table WHERE partrelid IN ('rt_stop_time_latest'::regclass, 'rt_stop_time_change'::regclass)",
+                String.class);
+
+        assertThat(strategies).containsExactly("r", "r");
+    }
+
+    @Test
+    void createsADaysPartitionsOnce() {
+        jdbc.execute("SELECT rt_ensure_partitions('2026-11-06')");
+        jdbc.execute("SELECT rt_ensure_partitions('2026-11-06')");
+        jdbc.update("""
+                INSERT INTO rt_stop_time_change (source, trip_id, service_date, stop_key_from_id, stop_key, fetched_at, snapshot_id)
+                VALUES ('production', 't1', '2026-11-06', false, '1', '2026-11-06T23:59:00Z', 's1')""");
+
+        var partition = jdbc.queryForObject(
+                "SELECT tableoid::regclass::text FROM rt_stop_time_change WHERE trip_id = 't1'", String.class);
+        assertThat(partition).isEqualTo("rt_stop_time_change_20261106");
+        assertThat(jdbc.queryForList(
+                "SELECT inhrelid::regclass::text FROM pg_inherits WHERE inhparent = 'rt_stop_time_latest'::regclass",
+                String.class)).containsExactly("rt_stop_time_latest_20261106");
+    }
+}

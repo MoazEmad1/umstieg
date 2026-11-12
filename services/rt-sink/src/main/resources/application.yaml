@@ -1,0 +1,11 @@
+spring:
+  application:
+    name: rt-sink
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:umstieg}
+    username: ${POSTGRES_USER:umstieg}
+    password: ${POSTGRES_PASSWORD:}
+  flyway:
+    table: flyway_rt_sink_history
+    baseline-on-migrate: true
+    baseline-version: 0
