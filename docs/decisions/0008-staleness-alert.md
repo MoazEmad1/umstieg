@@ -18,3 +18,5 @@ The feed has had outages lasting hours or days. On 2026-10-30, production served
 
 ## Consequences
 A source that stays broken for days sends one message, not one per poll. If sending fails, the collector logs it and keeps polling, so a Telegram outage can hide a feed outage. If the VPS itself goes down, nothing alerts at all. I'd only notice from missing files.
+
+Update 2026-12-01: 0015 raises the limit to 2 hours at night and adds a separate alert for failed fetches.

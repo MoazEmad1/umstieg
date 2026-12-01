@@ -16,3 +16,4 @@ Short records of why things are the way they are. I don't add a new tool or serv
 - [0012](0012-loading-static-gtfs.md) Loading the static timetable
 - [0013](0013-replay-archives-into-kafka.md) Replay archived snapshots into Kafka
 - [0014](0014-how-the-sink-writes-changes.md) How the sink writes changes
+- [0015](0015-quieter-alerts.md) Quieter alerts
