@@ -11,6 +11,8 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -103,15 +105,38 @@ class SourcePollerTest {
     void recoveryIsSent() {
         List<String> messages = new ArrayList<>();
         Clock clock = Clock.systemUTC();
-        var tracker = new FreshnessTracker(new FreshnessProperties(Duration.ofMinutes(5), Duration.ofMinutes(15)),
-                clock.instant().minus(Duration.ofMinutes(20)));
+        var tracker = new FreshnessTracker(freshness(Duration.ofMinutes(15)), clock.instant().minus(Duration.ofMinutes(20)));
         tracker.record(clock.instant(), Optional.empty(), 0);
         var source = new Source("test", URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/data"), Duration.ofSeconds(60));
-        var poller = new SourcePoller(source, fetcher(), new SnapshotWriter(dataDir, json), tracker, messages::add, clock);
+        var poller = new SourcePoller(source, fetcher(), new SnapshotWriter(dataDir, json), tracker, new FetchFailures(5),
+                messages::add, clock);
 
         poller.run();
 
         assertThat(messages).singleElement().asString().contains("test recovered");
+    }
+
+    @Test
+    void serverErrorsAlertAfterFivePollsAndRecover() throws IOException {
+        server.createContext("/broken", exchange -> {
+            exchange.sendResponseHeaders(requests.incrementAndGet() <= 6 ? 503 : 200, -1);
+            exchange.close();
+        });
+        List<String> messages = new ArrayList<>();
+        SourcePoller poller = pollerFor(URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/broken"),
+                Duration.ofHours(1), messages::add);
+
+        for (int poll = 1; poll <= 4; poll++) {
+            poller.run();
+        }
+        assertThat(messages).isEmpty();
+        poller.run();
+        poller.run();
+        poller.run();
+
+        assertThat(messages).hasSize(2);
+        assertThat(messages.get(0)).isEqualTo("umstieg: test fetch failing, 5 polls in a row, last error: HTTP 503");
+        assertThat(messages.get(1)).startsWith("umstieg: test fetching works again at ");
     }
 
     private SourcePoller pollerFor(URI url) {
@@ -121,8 +146,14 @@ class SourcePollerTest {
     private SourcePoller pollerFor(URI url, Duration staleAfter, Notifier notifier) {
         Clock clock = Clock.systemUTC();
         var source = new Source("test", url, Duration.ofSeconds(60));
-        var freshness = new FreshnessTracker(new FreshnessProperties(Duration.ofMinutes(5), staleAfter), clock.instant());
-        return new SourcePoller(source, fetcher(), new SnapshotWriter(dataDir, json), freshness, notifier, clock);
+        var freshness = new FreshnessTracker(freshness(staleAfter), clock.instant());
+        return new SourcePoller(source, fetcher(), new SnapshotWriter(dataDir, json), freshness, new FetchFailures(5),
+                notifier, clock);
+    }
+
+    private static FreshnessProperties freshness(Duration staleAfter) {
+        return new FreshnessProperties(Duration.ofMinutes(5), staleAfter, staleAfter, LocalTime.of(22, 0), LocalTime.of(6, 0),
+                ZoneId.of("Europe/Berlin"), 5);
     }
 
     private FeedFetcher fetcher() {

@@ -58,7 +58,8 @@ class CollectorConfiguration {
             FeedFetcher fetcher, SnapshotWriter writer, Notifier notifier, Clock clock) {
         return properties.sources().stream()
                 .map(source -> new SourcePoller(source, fetcher, writer,
-                        new FreshnessTracker(freshness, clock.instant()), notifier, clock))
+                        new FreshnessTracker(freshness, clock.instant()),
+                        new FetchFailures(freshness.failedPollsBeforeAlert()), notifier, clock))
                 .toList();
     }
 
