@@ -5,6 +5,7 @@ plugins {
 
 dependencies {
     implementation(platform(libs.spring.boot.dependencies))
+    implementation(libs.gtfs.realtime.bindings)
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.flywaydb:flyway-database-postgresql")

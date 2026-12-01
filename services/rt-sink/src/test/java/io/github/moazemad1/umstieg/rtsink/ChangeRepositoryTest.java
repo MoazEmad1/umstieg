@@ -1,0 +1,126 @@
+package io.github.moazemad1.umstieg.rtsink;
+
+import static io.github.moazemad1.umstieg.rtsink.TripUpdates.at;
+import static io.github.moazemad1.umstieg.rtsink.TripUpdates.stop;
+import static io.github.moazemad1.umstieg.rtsink.TripUpdates.trip;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+import com.google.transit.realtime.GtfsRealtime.TripDescriptor.ScheduleRelationship;
+
+@SpringBootTest
+@Testcontainers
+class ChangeRepositoryTest {
+
+    @Container
+    @ServiceConnection
+    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.6");
+
+    @Autowired
+    ChangeRepository repository;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @BeforeEach
+    void emptyTables() {
+        jdbc.execute("TRUNCATE rt_trip_latest, rt_trip_change, rt_stop_time_latest, rt_stop_time_change");
+    }
+
+    @Test
+    void writesAChangeForTheFirstValue() {
+        var written = repository.write(List.of(delayed(60, "2026-11-06T08:00:00Z")));
+
+        assertThat(written).isEqualTo(new ChangeRepository.Written(1, 1));
+        assertThat(count("rt_stop_time_latest")).isEqualTo(1);
+        assertThat(count("rt_trip_change")).isEqualTo(1);
+    }
+
+    @Test
+    void ignoresTheSameValueFetchedLater() {
+        repository.write(List.of(delayed(60, "2026-11-06T08:00:00Z")));
+
+        var written = repository.write(List.of(delayed(60, "2026-11-06T08:01:00Z")));
+
+        assertThat(written).isEqualTo(new ChangeRepository.Written(0, 0));
+        assertThat(jdbc.queryForObject("SELECT snapshot_id FROM rt_stop_time_latest", String.class))
+                .isEqualTo("production/2026/11/06/080000");
+    }
+
+    @Test
+    void writesAChangeForANewerDifferentValue() {
+        repository.write(List.of(delayed(60, "2026-11-06T08:00:00Z")));
+
+        var written = repository.write(List.of(delayed(120, "2026-11-06T08:01:00Z")));
+
+        assertThat(written).isEqualTo(new ChangeRepository.Written(0, 1));
+        assertThat(jdbc.queryForObject("SELECT arrival_delay FROM rt_stop_time_latest", Integer.class)).isEqualTo(120);
+        assertThat(jdbc.queryForList("SELECT arrival_delay FROM rt_stop_time_change ORDER BY fetched_at", Integer.class))
+                .containsExactly(60, 120);
+    }
+
+    @Test
+    void ignoresAnOlderDifferentValue() {
+        repository.write(List.of(delayed(120, "2026-11-06T08:01:00Z")));
+
+        var written = repository.write(List.of(delayed(60, "2026-11-06T08:00:00Z")));
+
+        assertThat(written).isEqualTo(new ChangeRepository.Written(0, 0));
+        assertThat(jdbc.queryForObject("SELECT arrival_delay FROM rt_stop_time_latest", Integer.class)).isEqualTo(120);
+    }
+
+    @Test
+    void writesNothingWhenTheSameRecordsArriveTwice() {
+        var day = List.of(delayed(60, "2026-11-06T08:00:00Z"), delayed(120, "2026-11-06T08:01:00Z"), delayed(120, "2026-11-06T08:02:00Z"));
+
+        var first = repository.write(day);
+        var second = repository.write(day);
+
+        assertThat(first).isEqualTo(new ChangeRepository.Written(1, 2));
+        assertThat(second).isEqualTo(new ChangeRepository.Written(0, 0));
+        assertThat(count("rt_stop_time_change")).isEqualTo(2);
+    }
+
+    @Test
+    void writesATripChangeWhenATripIsCancelled() {
+        repository.write(List.of(delayed(60, "2026-11-06T08:00:00Z")));
+        var cancelled = trip("t1", "20261106").build().toBuilder();
+        cancelled.getTripBuilder().setScheduleRelationship(ScheduleRelationship.CANCELED);
+
+        var written = repository.write(List.of(TripUpdateDecoder.decode(cancelled.build(), at("2026-11-06T08:01:00Z"))));
+
+        assertThat(written).isEqualTo(new ChangeRepository.Written(1, 0));
+        assertThat(jdbc.queryForList("SELECT schedule_relationship FROM rt_trip_change ORDER BY fetched_at", String.class))
+                .containsExactly(null, "CANCELED");
+    }
+
+    @Test
+    void keepsANightTripInItsServiceDatePartition() {
+        var update = trip("t1", "20261106").addStopTimeUpdate(stop(9, "s9", 0, "2026-11-07T00:30:00Z")).build();
+
+        repository.write(List.of(TripUpdateDecoder.decode(update, at("2026-11-07T00:20:00Z"))));
+
+        assertThat(jdbc.queryForObject("SELECT tableoid::regclass::text FROM rt_stop_time_change", String.class))
+                .isEqualTo("rt_stop_time_change_20261106");
+    }
+
+    private static TripUpdateRows delayed(int delay, String fetchedAt) {
+        var update = trip("t1", "20261106").addStopTimeUpdate(stop(1, "s1", delay, "2026-11-06T08:10:00Z")).build();
+        return TripUpdateDecoder.decode(update, at(fetchedAt));
+    }
+
+    private int count(String table) {
+        return jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class);
+    }
+}
