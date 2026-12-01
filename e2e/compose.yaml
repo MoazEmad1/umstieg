@@ -3,6 +3,8 @@ services:
     ports: !reset []
   kafka:
     ports: !reset []
+  grafana:
+    ports: !reset []
   rt-publisher:
     volumes: !override
       - ./e2e/fixture:/data:ro

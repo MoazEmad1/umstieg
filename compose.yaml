@@ -44,6 +44,30 @@ services:
       timeout: 10s
       retries: 30
 
+  grafana:
+    image: grafana/grafana:13.3.2
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-umstieg}
+      POSTGRES_USER: ${POSTGRES_USER:-umstieg}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/umstieg.json
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health > /dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
   collector:
     image: ghcr.io/moazemad1/umstieg-collector:${COLLECTOR_TAG:-latest}
     build:
@@ -174,3 +198,4 @@ services:
 volumes:
   pgdata:
   kafkadata:
+  grafanadata:
