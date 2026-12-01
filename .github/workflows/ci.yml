@@ -44,6 +44,13 @@ jobs:
       - run: docker compose down -v
         if: always()
 
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: cp .env.example .env
+      - run: make e2e
+
   image:
     needs: build
     runs-on: ubuntu-latest

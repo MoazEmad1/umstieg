@@ -1,0 +1,8 @@
+snapshots=2
+trips=300
+trip_changes=300
+stops=5762
+stops_keyed_by_id=136
+stop_changes=5854
+stop_changes_in_second_snapshot=92
+dead_letters=0

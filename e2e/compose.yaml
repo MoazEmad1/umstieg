@@ -1,0 +1,8 @@
+services:
+  postgres:
+    ports: !reset []
+  kafka:
+    ports: !reset []
+  rt-publisher:
+    volumes: !override
+      - ./e2e/fixture:/data:ro
