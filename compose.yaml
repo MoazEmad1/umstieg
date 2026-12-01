@@ -140,6 +140,26 @@ services:
     command:
       - --rt-publisher.replay.path=/data/${REPLAY:-}
 
+  rt-sink:
+    build:
+      context: .
+      dockerfile: services/rt-sink/Dockerfile
+    image: umstieg-rt-sink
+    profiles: [sink]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-umstieg}
+      POSTGRES_USER: ${POSTGRES_USER:-umstieg}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      JAVA_TOOL_OPTIONS: -Xmx512m
+    restart: unless-stopped
+
   upload:
     build: services/upload
     image: umstieg-upload

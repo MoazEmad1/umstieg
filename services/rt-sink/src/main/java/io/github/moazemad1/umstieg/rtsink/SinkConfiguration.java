@@ -6,12 +6,14 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.listener.DefaultErrorHandler;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.backoff.FixedBackOff;
 
 import tools.jackson.databind.json.JsonMapper;
 
 @Configuration(proxyBeanMethods = false)
+@EnableScheduling
 class SinkConfiguration {
 
     @Bean
@@ -30,13 +32,18 @@ class SinkConfiguration {
     }
 
     @Bean
-    TripUpdateListener tripUpdateListener(ChangeRepository changes, DeadLetters deadLetters) {
-        return new TripUpdateListener(changes, deadLetters);
+    SinkStats sinkStats() {
+        return new SinkStats();
     }
 
     @Bean
-    SnapshotListener snapshotListener(SnapshotRepository snapshots, DeadLetters deadLetters) {
-        return new SnapshotListener(snapshots, deadLetters, JsonMapper.builder().build());
+    TripUpdateListener tripUpdateListener(ChangeRepository changes, DeadLetters deadLetters, SinkStats stats) {
+        return new TripUpdateListener(changes, deadLetters, stats);
+    }
+
+    @Bean
+    SnapshotListener snapshotListener(SnapshotRepository snapshots, DeadLetters deadLetters, SinkStats stats) {
+        return new SnapshotListener(snapshots, deadLetters, stats, JsonMapper.builder().build());
     }
 
     @Bean

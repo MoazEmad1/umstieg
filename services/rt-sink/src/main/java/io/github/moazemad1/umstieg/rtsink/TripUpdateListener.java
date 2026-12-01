@@ -16,10 +16,12 @@ public class TripUpdateListener {
 
     private final ChangeRepository changes;
     private final DeadLetters deadLetters;
+    private final SinkStats stats;
 
-    public TripUpdateListener(ChangeRepository changes, DeadLetters deadLetters) {
+    public TripUpdateListener(ChangeRepository changes, DeadLetters deadLetters, SinkStats stats) {
         this.changes = changes;
         this.deadLetters = deadLetters;
+        this.stats = stats;
     }
 
     @KafkaListener(id = "rt-sink-trip-updates", topics = "${rt-sink.topics.trip-updates}", batch = "true")
@@ -34,7 +36,7 @@ public class TripUpdateListener {
             }
         }
         CompletableFuture.allOf(dead.toArray(CompletableFuture[]::new)).join();
-        changes.write(rows);
+        stats.batch(rows, dead.size(), changes.write(rows));
     }
 
     static Origin origin(ConsumerRecord<String, byte[]> record) {

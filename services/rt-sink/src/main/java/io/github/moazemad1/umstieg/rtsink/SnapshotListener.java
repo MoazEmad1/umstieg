@@ -9,11 +9,13 @@ public class SnapshotListener {
 
     private final SnapshotRepository snapshots;
     private final DeadLetters deadLetters;
+    private final SinkStats stats;
     private final JsonMapper json;
 
-    public SnapshotListener(SnapshotRepository snapshots, DeadLetters deadLetters, JsonMapper json) {
+    public SnapshotListener(SnapshotRepository snapshots, DeadLetters deadLetters, SinkStats stats, JsonMapper json) {
         this.snapshots = snapshots;
         this.deadLetters = deadLetters;
+        this.stats = stats;
         this.json = json;
     }
 
@@ -26,6 +28,6 @@ public class SnapshotListener {
             deadLetters.send(record, e).join();
             return;
         }
-        snapshots.save(row);
+        stats.snapshot(snapshots.save(row));
     }
 }

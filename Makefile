@@ -1,4 +1,4 @@
-.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export trip-load trip-report replay
+.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export trip-load trip-report replay sink
 
 up: .env
 	docker compose up -d --wait
@@ -64,6 +64,9 @@ trip-report: .env
 replay: .env
 	test -n "$(REPLAY)"
 	REPLAY=$(REPLAY) docker compose --profile replay run --rm --build rt-publisher
+
+sink: .env
+	docker compose --profile sink up -d --build rt-sink
 
 gtfs-load: .env
 	mkdir -p data/gtfs/inbox
