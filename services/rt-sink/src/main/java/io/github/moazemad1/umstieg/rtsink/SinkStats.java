@@ -12,6 +12,7 @@ public class SinkStats {
     private static final Logger log = LoggerFactory.getLogger(SinkStats.class);
 
     private final AtomicLong tripUpdates = new AtomicLong();
+    private final AtomicLong stopUpdates = new AtomicLong();
     private final AtomicLong deadLetters = new AtomicLong();
     private final AtomicLong tripChanges = new AtomicLong();
     private final AtomicLong stopChanges = new AtomicLong();
@@ -27,6 +28,7 @@ public class SinkStats {
         tripChanges.addAndGet(written.tripChanges());
         stopChanges.addAndGet(written.stopChanges());
         rows.forEach(row -> {
+            stopUpdates.addAndGet(row.stops().size() + row.duplicateStops() + row.unkeyedStops());
             duplicateStops.addAndGet(row.duplicateStops());
             unkeyedStops.addAndGet(row.unkeyedStops());
         });
@@ -45,7 +47,7 @@ public class SinkStats {
         }
         lastTripUpdates = tripUpdates.get();
         lastSnapshots = snapshots.get();
-        log.info("written trip_updates={} dead_letters={} trip_changes={} stop_changes={} duplicate_stops={} unkeyed_stops={} new_snapshots={}",
-                tripUpdates, deadLetters, tripChanges, stopChanges, duplicateStops, unkeyedStops, snapshots);
+        log.info("written trip_updates={} stop_updates={} dead_letters={} trip_changes={} stop_changes={} duplicate_stops={} unkeyed_stops={} new_snapshots={}",
+                tripUpdates, stopUpdates, deadLetters, tripChanges, stopChanges, duplicateStops, unkeyedStops, snapshots);
     }
 }
