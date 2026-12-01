@@ -1,7 +1,7 @@
 FROM eclipse-temurin:21.0.13_9-jdk-noble AS build
 WORKDIR /src
 COPY . .
-RUN --mount=type=cache,target=/root/.gradle ./gradlew :collector:bootJar --no-daemon
+RUN --mount=type=cache,target=/root/.gradle,sharing=locked ./gradlew :collector:bootJar --no-daemon
 
 FROM eclipse-temurin:21.0.13_9-jre-noble
 RUN mkdir -p /data/raw /data/archive && chown ubuntu:ubuntu /data/raw /data/archive
