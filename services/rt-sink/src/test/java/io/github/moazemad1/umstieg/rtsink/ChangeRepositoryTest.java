@@ -19,7 +19,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import com.google.transit.realtime.GtfsRealtime.TripDescriptor.ScheduleRelationship;
 
-@SpringBootTest
+@SpringBootTest(properties = "spring.kafka.listener.auto-startup=false")
 @Testcontainers
 class ChangeRepositoryTest {
 

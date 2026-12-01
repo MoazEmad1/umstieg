@@ -5,6 +5,7 @@ import static io.github.moazemad1.umstieg.rtsink.TripUpdates.stop;
 import static io.github.moazemad1.umstieg.rtsink.TripUpdates.stopWithoutSequence;
 import static io.github.moazemad1.umstieg.rtsink.TripUpdates.trip;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -98,5 +99,14 @@ class TripUpdateDecoderTest {
 
         assertThat(rows.trip().scheduleRelationship()).isEqualTo("CANCELED");
         assertThat(rows.stops()).isEmpty();
+    }
+
+    @Test
+    void rejectsAnEntityWithoutATripId() {
+        var entity = FeedEntity.newBuilder().setId("alert-1").build();
+
+        assertThatThrownBy(() -> TripUpdateDecoder.decode(entity.toByteArray(), at("2026-11-06T08:00:00Z")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("trip update without trip_id");
     }
 }

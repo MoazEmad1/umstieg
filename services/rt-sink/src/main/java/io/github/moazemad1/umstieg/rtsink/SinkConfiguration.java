@@ -1,9 +1,15 @@
 package io.github.moazemad1.umstieg.rtsink;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.util.backoff.FixedBackOff;
+
+import tools.jackson.databind.json.JsonMapper;
 
 @Configuration(proxyBeanMethods = false)
 class SinkConfiguration {
@@ -11,5 +17,30 @@ class SinkConfiguration {
     @Bean
     ChangeRepository changeRepository(JdbcTemplate jdbc, TransactionTemplate transactions) {
         return new ChangeRepository(jdbc, transactions);
+    }
+
+    @Bean
+    SnapshotRepository snapshotRepository(JdbcTemplate jdbc) {
+        return new SnapshotRepository(jdbc);
+    }
+
+    @Bean
+    DeadLetters deadLetters(KafkaTemplate<String, byte[]> kafka, @Value("${rt-sink.topics.dead-letters}") String topic) {
+        return new DeadLetters(kafka, topic);
+    }
+
+    @Bean
+    TripUpdateListener tripUpdateListener(ChangeRepository changes, DeadLetters deadLetters) {
+        return new TripUpdateListener(changes, deadLetters);
+    }
+
+    @Bean
+    SnapshotListener snapshotListener(SnapshotRepository snapshots, DeadLetters deadLetters) {
+        return new SnapshotListener(snapshots, deadLetters, JsonMapper.builder().build());
+    }
+
+    @Bean
+    DefaultErrorHandler errorHandler() {
+        return new DefaultErrorHandler(new FixedBackOff(5_000, FixedBackOff.UNLIMITED_ATTEMPTS));
     }
 }

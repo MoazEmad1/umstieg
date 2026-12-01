@@ -30,6 +30,9 @@ public final class TripUpdateDecoder {
 
     public static TripUpdateRows decode(TripUpdate update, Origin origin) {
         TripDescriptor trip = update.getTrip();
+        if (trip.getTripId().isEmpty()) {
+            throw new IllegalArgumentException("trip update without trip_id");
+        }
         boolean inferred = !trip.hasStartDate();
         LocalDate serviceDate = inferred
                 ? firstTime(update).orElse(origin.fetchedAt()).atZone(BERLIN).toLocalDate()

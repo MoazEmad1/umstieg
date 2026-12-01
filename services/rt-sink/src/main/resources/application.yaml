@@ -9,3 +9,20 @@ spring:
     table: flyway_rt_sink_history
     baseline-on-migrate: true
     baseline-version: 0
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      auto-offset-reset: earliest
+      max-poll-records: 1000
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
+
+rt-sink:
+  topics:
+    trip-updates: vbb.gtfsrt.trip-updates.v1
+    snapshots: vbb.gtfsrt.snapshots.v1
+    dead-letters: vbb.gtfsrt.trip-updates.v1.dlq
