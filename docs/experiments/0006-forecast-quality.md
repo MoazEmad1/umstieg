@@ -1,6 +1,6 @@
 # 0006: How good are the VBB realtime forecasts?
 
-Status: predictions written · 2026-12-01.
+Status: predictions written · 2026-12-01. Results added 2026-12-02.
 
 ## Why
 
@@ -57,3 +57,43 @@ One SQL file, run by a make target over the two days, writes everything into `do
 Not judged: the same table per line, for lines with at least 500 stop events a day, and a Grafana panel with the error by horizon and mode.
 
 If a prediction is wrong, I write down why I think it was, and I don't change the thresholds.
+
+## Results
+
+I replayed both days on 2026-12-02 (11,378,912 and 8,684,079 trip updates, nothing in the DLQ) and let the sink write them. Its totals matched the replays exactly. Then I ran `make forecast-report DAYS=2026-11-25,2026-11-29`. Everything is in [output.txt](0006/output.txt).
+
+Before that, and after committing the predictions, I tried the query on 6 November to see if it worked. So I had seen that day's numbers before the real run. They are close to the ones below, but they didn't change any prediction.
+
+1,164,172 stop events on Tuesday and 675,732 on Saturday were kept. 15% of the stops in the window on Tuesday and 14% on Saturday had no delay and are left out. The 11% above was over all stops of 6 November; with the same window and filters that day had 13%.
+
+- P1 wrong. At 5 minutes ahead the feed's MAE is 48 seconds and the timetable's is 87. That's better, but not half.
+- P2 right. Every mode is worse at 20 minutes than at 5. Seven stop events on Tuesday had a route that isn't in the timetable, and their error didn't change. I don't count them as a mode.
+- P3 wrong. 78.63% of stop events are within 60 seconds at 5 minutes ahead, just under 80%.
+- P4 wrong. 10.36% of stop events left 60 seconds or more before the forecast at 5 minutes ahead, twice my limit. Bus is 12.59%, tram 6.33%, U-Bahn 3.28% and S-Bahn 1.81%.
+- P5 right. At 10 minutes ahead bus has an MAE of 63 seconds, S-Bahn 54 and U-Bahn 22.
+- P6 wrong. At 20 minutes ahead 28.10% of stop events had no forecast yet. It's about a third for bus, tram and U-Bahn, and under 1% for S-Bahn.
+- P7 right. At 10 minutes ahead Saturday's MAE is 38 seconds and Tuesday's 68.
+
+Three right, four wrong.
+
+Not judged:
+- At 10 minutes ahead the feed is worse than the timetable on 11 of 400 lines on Tuesday and 10 of 251 on Saturday. Most are buses; bus 114 is the worst on both days, and U2 is on the list for Saturday. On 6 November a case like this was a trip whose timetable time moved during the day. Here, at 10 minutes ahead, the timetable time behind the forecast was the same as at the end in every case on 114, 350 and U2, so that's not it. I don't know yet what is.
+- Almost all errors are whole minutes. The 90th percentiles are 60, 120 or 180 seconds.
+- Fewer trip updates came in from 10:00 to 11:00 UTC on Tuesday and from 15:00 to 16:00 UTC on Saturday. I haven't checked those gaps. Stops in them get an older forecast, which is what a rider would have seen too.
+- The two new Grafana panels show the same numbers by mode.
+
+## Why the wrong ones were wrong
+
+P1 and P3: the "actual" is the last value, and from 0002 about one stop in ten still moves by a minute or more after departure. No forecast made before departure can know about that move, so it is a floor under every error here. I think that's a large part of why the feed doesn't get under half of the timetable's error, but I haven't separated the two.
+
+P4: I thought the feed would hardly ever show a train later than it really left. It does for about one bus departure in eight and one tram departure in sixteen. The timetable has the same problem, 8.77% overall, so vehicles leave early, and the feed doesn't see it coming. Part of it may again be the last value: 0002 found that a third of the moves after departure go earlier. I can't tell those two causes apart from the feed alone.
+
+P6: I assumed a stop would be in the feed once its trip was in the feed, and that trips show up long before they start. For S-Bahn that's true. For bus, tram and U-Bahn a third of stops weren't there 20 minutes ahead, so I think those trips only appear shortly before they start. I haven't checked that per trip.
+
+## What this changes
+
+- The feed's own forecast is the baseline Phase 2 has to beat, and it's a strong one on U-Bahn, at about 20 seconds. The room is on buses and trams.
+- Leaving early is the error that breaks connections, and it's 10% of all departures at 5 minutes ahead. A Phase 2 model has to be judged on that, not only on mean error.
+- 20 minutes ahead, a third of bus, tram and U-Bahn stops have no realtime forecast at all. For those a model can only use the timetable and history, which is where historical reliability could help.
+- A weekday and a Saturday differ by almost a factor of two, so the type of day matters.
+- None of this is more precise than about a minute, because the label is the last value.
