@@ -104,3 +104,30 @@ FROM forecast
 GROUP BY day, mode, line
 HAVING count(*) / 3 >= 500
 ORDER BY day, mode, line;
+
+CREATE SCHEMA IF NOT EXISTS report;
+
+CREATE TABLE IF NOT EXISTS report.forecast_error (
+    day          date    NOT NULL,
+    mode         text    NOT NULL,
+    minutes      integer NOT NULL,
+    events       bigint  NOT NULL,
+    mae          numeric NOT NULL,
+    early_60     numeric NOT NULL,
+    no_forecast  numeric NOT NULL,
+    tt_mae       numeric NOT NULL,
+    tt_early_60  numeric NOT NULL,
+    PRIMARY KEY (day, mode, minutes)
+);
+
+DELETE FROM report.forecast_error WHERE day IN (SELECT day FROM report_day);
+
+INSERT INTO report.forecast_error
+SELECT day, coalesce(mode, 'All'), minutes, count(*),
+       avg(abs(feed_error)),
+       100.0 * avg((feed_error >= 60)::int),
+       100.0 * avg(no_forecast::int),
+       avg(abs(timetable_error)),
+       100.0 * avg((timetable_error >= 60)::int)
+FROM forecast
+GROUP BY GROUPING SETS ((day, mode, minutes), (day, minutes));

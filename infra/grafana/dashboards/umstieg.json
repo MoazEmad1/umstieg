@@ -349,6 +349,98 @@
         "mode": "markdown",
         "content": "Data: [VBB](https://unternehmen.vbb.de/gtfs), CC BY 4.0.\n\nRealtime forecasts from the VBB GTFS-RT feed, replayed from the raw archive. Gaps in the feed are gaps here too, not times without delays.\n\nSource code: [github.com/MoazEmad1/umstieg](https://github.com/MoazEmad1/umstieg)"
       }
+    },
+    {
+      "id": 8,
+      "type": "barchart",
+      "title": "Forecast error by mode",
+      "description": "Mean absolute difference between the feed's forecast and the last value seen, over all days in the forecast report (experiment 0006), not the selected time range. When a stop wasn't in the feed yet, the forecast is the timetable. Run make forecast-report to update it.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "mode",
+        "orientation": "vertical",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "postgres"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT mode,\n  sum(mae * events) FILTER (WHERE minutes = 5) / sum(events) FILTER (WHERE minutes = 5) AS \"5 min ahead\",\n  sum(mae * events) FILTER (WHERE minutes = 10) / sum(events) FILTER (WHERE minutes = 10) AS \"10 min ahead\",\n  sum(mae * events) FILTER (WHERE minutes = 20) / sum(events) FILTER (WHERE minutes = 20) AS \"20 min ahead\",\n  sum(tt_mae * events) FILTER (WHERE minutes = 10) / sum(events) FILTER (WHERE minutes = 10) AS \"Timetable\"\nFROM report.forecast_error\nWHERE mode <> 'Unknown'\nGROUP BY mode\nORDER BY CASE mode WHEN 'All' THEN 0 WHEN 'S-Bahn' THEN 1 WHEN 'U-Bahn' THEN 2 WHEN 'Tram' THEN 3 WHEN 'Bus' THEN 4 WHEN 'Regional' THEN 5 ELSE 6 END"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "barchart",
+      "title": "Left at least a minute before the forecast",
+      "description": "Share of departures that left 60 seconds or more before the time the feed showed, over all days in the forecast report (experiment 0006), not the selected time range. This is the error that costs a rider the connection.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "mode",
+        "orientation": "vertical",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "postgres"
+          },
+          "rawQuery": true,
+          "editorMode": "code",
+          "format": "table",
+          "rawSql": "SELECT mode,\n  sum(early_60 * events) FILTER (WHERE minutes = 5) / sum(events) FILTER (WHERE minutes = 5) AS \"5 min ahead\",\n  sum(early_60 * events) FILTER (WHERE minutes = 10) / sum(events) FILTER (WHERE minutes = 10) AS \"10 min ahead\",\n  sum(early_60 * events) FILTER (WHERE minutes = 20) / sum(events) FILTER (WHERE minutes = 20) AS \"20 min ahead\",\n  sum(tt_early_60 * events) FILTER (WHERE minutes = 10) / sum(events) FILTER (WHERE minutes = 10) AS \"Timetable\"\nFROM report.forecast_error\nWHERE mode <> 'Unknown'\nGROUP BY mode\nORDER BY CASE mode WHEN 'All' THEN 0 WHEN 'S-Bahn' THEN 1 WHEN 'U-Bahn' THEN 2 WHEN 'Tram' THEN 3 WHEN 'Bus' THEN 4 WHEN 'Regional' THEN 5 ELSE 6 END"
+        }
+      ]
     }
   ]
 }
