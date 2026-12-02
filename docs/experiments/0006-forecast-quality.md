@@ -1,0 +1,59 @@
+# 0006: How good are the VBB realtime forecasts?
+
+Status: predictions written · 2026-12-01.
+
+## Why
+
+This report closes Phase 1. The feed says when a train will leave. Before I build anything that predicts missed connections, I want to know how good that forecast already is, how it gets worse the further ahead it is, and whether it's better than just trusting the timetable. If the feed is already very good 10 minutes ahead, Phase 2 has to beat a strong baseline. If it isn't, there's room to do better.
+
+Riders care most about one kind of error: the train leaving earlier than the app said, because then the connection is gone. So I count that kind separately.
+
+## Data
+
+- Production, Tuesday 2026-11-25 and Saturday 2026-11-29, 00:00 to 24:00 UTC, from the Hugging Face archives. Both days are replayed with `make replay` and written to Postgres by the sink.
+- Apart from counting feed gaps for ADR 0015, I haven't looked at either day. The gap count found no daytime gap over 12 minutes that week.
+
+## Definitions
+
+A **stop event** is one stop of one trip, as stored by the sink: `trip_id`, service date and stop key. Its time is the departure time, else the arrival time, as in 0002. I leave out stops whose last value is `SKIPPED` or `NO_DATA`, and trips whose last trip row is `CANCELED`.
+
+- **Actual (A):** the stop's last value seen that day. From 0001, 99.97% of passed stops stay in the feed after the train has left, so the last value is usually from after departure. From 0002, about one stop in ten still moves by a minute or more after that, so I don't claim more than about a minute of precision.
+- **Forecast at h minutes ahead (F):** the stop's value from the newest change row fetched at or before A minus h. If the stop wasn't in the feed yet, there is no forecast, and a rider would see the timetable, so F is the timetable time. I count how often that happens.
+- **Timetable (S):** the stop's time minus its delay, from its last value. On 6 November this matched the static timetable to within 60 seconds for 99.95% of stops that have a delay. Stops whose last value has no delay are left out of everything, and I report how many.
+- **Error:** F minus A, in seconds. Positive means the train left earlier than the forecast said, which is the bad kind for a rider. The timetable's error is S minus A.
+
+Horizons are 5, 10 and 20 minutes. A stop event counts if A is between 00:30 and 23:45 UTC on the replayed day, so every horizon falls inside the archive and the last value has some time to settle. Modes come from `gtfs_route` of the newest timetable, as in the Grafana dashboard.
+
+The sink only writes a row when a value changes, so I don't know when a stop was last seen. I can't check per stop that its last value is from after departure; I rely on the 0001 result for that.
+
+## What I've already seen
+
+- 0001 and 0002, above.
+- On 6 November: the Grafana panels for the 90th percentile departure delay by mode and the share of departures more than 3 minutes late. That is roughly the timetable's error, on another day. I haven't computed any forecast error yet, on any day.
+- On 6 November: 11% of stops have no delay in their last value, and how well time minus delay matches the static timetable.
+
+## Predictions
+
+All predictions are for both days together unless they say otherwise. MAE is the mean of the absolute error.
+
+**P1. The feed beats the timetable.** At 5 minutes ahead, the feed's MAE is at most half the timetable's MAE. Confidence: 75%.
+
+**P2. Further ahead is worse.** For every mode, the MAE at 20 minutes is higher than at 5 minutes. Confidence: 85%.
+
+**P3. Close is mostly right.** At 5 minutes ahead, at least 80% of stop events have an error within 60 seconds either way. Confidence: 55%.
+
+**P4. Leaving early is rare.** At 5 minutes ahead, under 5% of stop events leave 60 seconds or more earlier than the forecast said. Confidence: 60%.
+
+**P5. Buses are harder.** At 10 minutes ahead, bus has a higher MAE than both S-Bahn and U-Bahn. Confidence: 65%.
+
+**P6. Stops are in the feed early.** At 20 minutes ahead, under 10% of stop events have no forecast yet. Confidence: 50%.
+
+**P7. Saturday is easier.** At 10 minutes ahead, Saturday's MAE over all modes is lower than Tuesday's. Confidence: 55%.
+
+## How I'll check
+
+One SQL file, run by a make target over the two days, writes everything into `docs/experiments/0006/output.txt`: per day, mode and horizon, the number of stop events, MAE, the 90th percentile of the absolute error, the share within 60 seconds, the share leaving 60 seconds or more early, the share with no forecast yet, and the same numbers for the timetable. The same file prints the excluded stop events and why.
+
+Not judged: the same table per line, for lines with at least 500 stop events a day, and a Grafana panel with the error by horizon and mode.
+
+If a prediction is wrong, I write down why I think it was, and I don't change the thresholds.
