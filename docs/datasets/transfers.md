@@ -1,21 +1,24 @@
 # Transfer dataset
 
-Status: definition · 2026-12-03. Nothing built yet.
+Status: definition and first build · 2026-12-03.
 
-Phase 2 predicts whether a connection will hold. This file says what one row of the training data is, what the label is and what goes into a row, before I build it or train anything on it.
+Phase 2 predicts whether a connection will hold. This file says what one row of the training data is, what the label is and what goes into a row. I wrote the definition before building it, and changed it once after the first build, as described below.
 
 ## One row
 
 A row is one transfer: a rider gets off trip A at stop X and wants trip B from stop Y.
 
-- X and Y are a pair from the timetable's `transfers.txt` with `transfer_type` 2. Its `min_transfer_time` is the walk time. All 48,939 such pairs in the 8 November timetable are inside one station, and the median walk time is 180 seconds. Pairs that only apply to certain routes or trips (about 7,000) are left out for now.
+- X and Y are two platforms of the same station, or the same platform. The station is the stop's `parent_station` in the timetable, else the IFOPT id before `::` (so `de:11000:900110005::3` belongs to `de:11000:900110005`). Pairs that `transfers.txt` lists between two stations count too.
+- The walk time is the pair's `min_transfer_time` from `transfers.txt` with `transfer_type` 2, if it's listed. Otherwise it's 180 seconds, the median of the listed ones. Every row says which. Listed pairs that only apply to certain routes or trips (about 7,000) are left out for now.
+- My first plan was to use only the pairs in `transfers.txt`. It turned out to have no U-Bahn platforms at all and almost no S-Bahn ones; it's nearly all bus and tram. So on 25 November 57% of rows get the 180-second default.
 - A and B are on different routes.
 - For each arrival of A at X, and for each route and direction leaving from Y, B is the first trip planned to leave at least `min_transfer_time` after A's planned arrival, and no more than 10 minutes after that. This is the connection a journey planner would offer. Later trips on the same line are left out, because they almost always work and would make the problem look easier than it is.
-- Direction is the last stop of B in the feed. Most trip ids in late November aren't in the two timetables I have (6 and 8 November), so I can't use `direction_id`.
+- Direction is the last stop of B in the feed. Most trip ids in late November aren't in the two timetables I have (6 and 8 November), so I can't use `direction_id`. This also splits a line's short runs from its full runs, which is right for a rider going past the short run's end, but it gives more rows than `direction_id` would.
+- A can't arrive at its first stop, and B can't leave from its last stop.
 
-Times come from the realtime data, as in 0006. Planned time is time minus delay. A's arrival needs an arrival time; stop events with only a departure are left out, and I'll count how many of those aren't first stops. B's departure needs a departure time.
+Times come from the realtime data, as in 0006. Planned time is time minus delay. A's arrival needs an arrival time; stop events with only a departure are left out, and the build counts how many of those aren't first stops. B's departure needs a departure time.
 
-Cancelled trips and stops that are `SKIPPED` or `NO_DATA` are left out of the first version. For a rider a cancelled B is a missed connection, so I'll count those rows and come back to them.
+Cancelled trips and stops that are `SKIPPED` or `NO_DATA` are left out of the first version. For a rider a cancelled B is a missed connection, so the build counts those rows. It only sees cancelled trips that still have times in the feed, so the count is a lower bound.
 
 ## Label
 
@@ -23,8 +26,8 @@ Cancelled trips and stops that are `SKIPPED` or `NO_DATA` are left out of the fi
 
 ## What goes into a row
 
-- Keys: service date, A and B trip ids, X and Y stop ids, A and B route ids and modes.
-- Plan: planned arrival, planned departure, planned gap, `min_transfer_time`, and the slack (planned gap minus walk time).
+- Keys: service date, A and B trip ids, X and Y stop ids, A and B route ids, lines and modes, B's last stop.
+- Plan: planned arrival, planned departure, planned gap, `min_transfer_time`, whether it came from `transfers.txt`, and the slack (planned gap minus walk time).
 - Forecast at 5, 10 and 20 minutes before A's actual arrival: the newest arrival forecast for A and departure forecast for B at that moment, the forecast gap, and whether each one came from the feed or fell back to the timetable. This is the first baseline: hold if the forecast gap is at least the walk time.
 - Calendar: hour, day of week, and whether it's a public holiday in Berlin.
 - Label: actual gap and held.
@@ -33,10 +36,17 @@ Historical reliability of a pair (how often A to B held on earlier days) is the 
 
 ## What I've already seen
 
-While choosing these rules I ran a rough version on Tuesday 25 November: about 770,000 rows, 15% missed, and 33% missed when the slack was under two minutes. 22% of stop events had no arrival time. Only 23% of that day's trip ids were in the 8 November timetable. Predictions for the baseline report will be written knowing these numbers.
+While choosing these rules I ran a rough version on Tuesday 25 November: about 770,000 rows, 15% missed, and 33% missed when the slack was under two minutes. 22% of stop events had no arrival time. Only 23% of that day's trip ids were in the 8 November timetable.
+
+Then I built the real thing for 25 and 29 November and looked at it: 2,616,235 rows on Tuesday with 11% missed, 1,217,782 on Saturday with 6% missed. On Tuesday, 36% of connections are missed when the slack is under a minute and 2% when it's nine minutes. Every mode pair has rows. Predictions for the baseline report will be written knowing these numbers.
+
+## How to build it
+
+`make transfers DAYS=2026-11-25,2026-11-29` writes one Parquet file per day to `data/datasets/transfers/`, with a JSON manifest next to it: row count, held count, the hash of the SQL, the git commit, and the counts of what was left out. The SQL is `python/src/umstieg/sql/transfers.sql`. A day takes two to three minutes.
 
 ## Known gaps
 
-- Walk times are VBB's, not measured. Some riders are faster.
-- Transfer pairs come from the 8 November timetable. If stop ids change in a newer timetable, pairs go missing silently; the build reports how many arrivals found no pair.
+- Listed walk times are VBB's, not measured. Some riders are faster.
+- Stations and listed walk times come from the newest timetable I have, 8 November. If stop ids change in a newer one, pairs go missing; the build reports how many arrivals found no connection.
+- The 180-second default is a guess. A rider at a big station like Alexanderplatz may need more, and at a bus stop less.
 - The label inherits every limit of the last value from 0001 and 0002.

@@ -1,4 +1,4 @@
-.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export trip-load trip-report forecast-report replay sink e2e py-test
+.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers
 
 up: .env
 	docker compose up -d --wait
@@ -18,10 +18,16 @@ test:
 	docker run --rm --entrypoint sh -v "$(CURDIR)/services/upload:/t:ro" umstieg-upload /t/test.sh
 	$(MAKE) py-test
 
-py-test:
+py-test: .env
+	docker compose up -d --wait postgres
 	cd python && uv run --locked ruff check .
 	cd python && uv run --locked ruff format --check .
-	cd python && uv run --locked pytest -q
+	set -a && . ./.env && set +a && cd python && uv run --locked pytest -q
+
+transfers: .env
+	test -n "$(DAYS)"
+	docker compose up -d --wait postgres
+	set -a && . ./.env && set +a && cd python && uv run --locked python -m umstieg.transfers $(DAYS)
 
 collector: .env
 	mkdir -p data/raw
