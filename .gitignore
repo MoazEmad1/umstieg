@@ -41,3 +41,9 @@ data/
 .gradle/
 build/
 !gradle/wrapper/gradle-wrapper.jar
+
+### Python ###
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/

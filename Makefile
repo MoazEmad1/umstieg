@@ -1,4 +1,4 @@
-.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export trip-load trip-report forecast-report replay sink e2e
+.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export trip-load trip-report forecast-report replay sink e2e py-test
 
 up: .env
 	docker compose up -d --wait
@@ -16,6 +16,12 @@ test:
 	./gradlew build
 	docker build -q -t umstieg-upload services/upload
 	docker run --rm --entrypoint sh -v "$(CURDIR)/services/upload:/t:ro" umstieg-upload /t/test.sh
+	$(MAKE) py-test
+
+py-test:
+	cd python && uv run --locked ruff check .
+	cd python && uv run --locked ruff format --check .
+	cd python && uv run --locked pytest -q
 
 collector: .env
 	mkdir -p data/raw
