@@ -1,4 +1,4 @@
-.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers
+.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines
 
 up: .env
 	docker compose up -d --wait
@@ -28,6 +28,10 @@ transfers: .env
 	test -n "$(DAYS)"
 	docker compose up -d --wait postgres
 	set -a && . ./.env && set +a && cd python && uv run --locked python -m umstieg.transfers $(DAYS)
+
+baselines:
+	mkdir -p docs/experiments/0007
+	cd python && uv run --locked python -m umstieg.baselines 2026-11-25 2026-12-01 > ../docs/experiments/0007/output.txt
 
 collector: .env
 	mkdir -p data/raw
