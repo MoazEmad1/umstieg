@@ -1,5 +1,5 @@
 CREATE TEMP TABLE stop_event AS
-SELECT l.trip_id, l.service_date, l.stop_key_from_id, l.stop_key, l.stop_id, t.route_id,
+SELECT l.trip_id, l.service_date, l.stop_key_from_id, l.stop_key, l.stop_sequence, l.stop_id, t.route_id,
        coalesce(t.schedule_relationship = 'CANCELED', false)
          OR coalesce(l.schedule_relationship IN ('SKIPPED', 'NO_DATA'), false) AS cancelled,
        l.arrival_time AS arr,
@@ -21,13 +21,15 @@ CREATE TEMP TABLE trip_end AS
 SELECT DISTINCT ON (trip_id, service_date) trip_id, service_date, stop_id AS last_stop_id,
        stop_key_from_id AS last_key_from_id, stop_key AS last_key
 FROM stop_event
-ORDER BY trip_id, service_date, coalesce(arr, dep) DESC NULLS LAST;
+ORDER BY trip_id, service_date, coalesce(arr, dep) DESC NULLS LAST,
+         stop_sequence DESC NULLS LAST, stop_key_from_id DESC, stop_key DESC;
 
 CREATE TEMP TABLE trip_start AS
 SELECT DISTINCT ON (trip_id, service_date) trip_id, service_date,
        stop_key_from_id AS first_key_from_id, stop_key AS first_key
 FROM stop_event
-ORDER BY trip_id, service_date, coalesce(arr, dep) NULLS LAST;
+ORDER BY trip_id, service_date, coalesce(arr, dep) NULLS LAST,
+         stop_sequence NULLS LAST, stop_key_from_id, stop_key;
 
 CREATE TEMP TABLE listed_transfer AS
 SELECT from_stop_id, to_stop_id, max(min_transfer_time) AS min_transfer_time
@@ -92,7 +94,7 @@ JOIN trip_end te
   ON te.trip_id = b.trip_id AND te.service_date = b.service_date
  AND (te.last_key_from_id, te.last_key) <> (b.stop_key_from_id, b.stop_key)
 ORDER BY a.trip_id, a.service_date, a.stop_key_from_id, a.stop_key, b.route_id, te.last_stop_id,
-         b.dep_plan, b.trip_id;
+         b.dep_plan, b.trip_id, b.service_date, b.stop_key_from_id, b.stop_key;
 
 CREATE TEMP TABLE build_stats AS
 SELECT (SELECT count(*) FROM arrival) AS arrivals,

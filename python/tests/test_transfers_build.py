@@ -232,3 +232,36 @@ def test_forecasts_use_newest_change_before_each_horizon(db):
     assert b1["b_from_feed_5"] is False
     assert b1["forecast_gap_5"] == 60
     assert b1["forecast_gap_10"] == 180
+
+
+def test_ties_on_the_last_stop_time_break_by_stop_sequence(db):
+    seed(db)
+    add_trip(
+        db,
+        "H1",
+        "RC",
+        [
+            ("h0", None, None, at("09:59"), 0),
+            (Y, at("10:04"), 0, at("10:04"), 0),
+            ("Tlast", at("10:30"), 0, None, None),
+            ("Tlate", at("10:30"), 0, None, None),
+        ],
+    )
+    db.execute("UPDATE rt_stop_time_latest SET stop_sequence = 9 WHERE stop_key = 'Tlast'")
+
+    df, _ = build_day(db, DAY)
+    h1 = df.filter((pl.col("a_trip_id") == "A1") & (pl.col("b_trip_id") == "H1"))
+
+    assert h1["b_last_stop_id"].to_list() == ["Tlast"]
+
+
+def test_building_twice_gives_the_same_rows(db):
+    seed(db)
+    db.commit()
+
+    first, _ = build_day(db, DAY)
+    db.rollback()
+    second, _ = build_day(db, DAY)
+
+    key = ["a_trip_id", "from_stop_id", "b_trip_id", "to_stop_id"]
+    assert first.sort(key).equals(second.sort(key))
