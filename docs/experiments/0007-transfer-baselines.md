@@ -9,7 +9,7 @@ Phase 2 is supposed to say how likely a connection is to hold. Before I train an
 ## Data
 
 - The transfer dataset from [docs/datasets/transfers.md](../datasets/transfers.md), built at commit ec629f9 or later.
-- Test days: Tuesday 25 November to Monday 1 December 2026, seven days. Every row of those days is a test row.
+- Test days: Wednesday 25 November to Tuesday 1 December 2026, seven days. Every row of those days is a test row.
 - History: the seven days before each test day, so 18 November is the first day used. All of them are replayed with `make replay` and written by the sink.
 
 ## Baselines

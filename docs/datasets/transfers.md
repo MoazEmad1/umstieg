@@ -36,15 +36,15 @@ Historical reliability of a pair (how often A to B held on earlier days) is the 
 
 ## What I've already seen
 
-While choosing these rules I ran a rough version on Tuesday 25 November: about 770,000 rows, 15% missed, and 33% missed when the slack was under two minutes. 22% of stop events had no arrival time. Only 23% of that day's trip ids were in the 8 November timetable.
+While choosing these rules I ran a rough version on Wednesday 25 November: about 770,000 rows, 15% missed, and 33% missed when the slack was under two minutes. 22% of stop events had no arrival time. Only 23% of that day's trip ids were in the 8 November timetable.
 
-Then I built the real thing for 25 and 29 November and looked at it: 2,614,545 rows on Tuesday with 11% missed, 1,218,207 on Saturday with 6% missed. On Tuesday, 36% of connections are missed when the slack is under a minute and 2% when it's nine minutes. S-Bahn, U-Bahn, tram, bus and regional trains all have rows. Predictions for the baseline report will be written knowing these numbers.
+Then I built the real thing for 25 and 29 November and looked at it: 2,614,545 rows on Wednesday with 11% missed, 1,218,207 on Sunday with 6% missed. On Wednesday, 36% of connections are missed when the slack is under a minute and 2% when it's nine minutes. S-Bahn, U-Bahn, tram, bus and regional trains all have rows. Predictions for the baseline report will be written knowing these numbers.
 
 The first build wasn't repeatable. Rebuilding the same days gave a few hundred rows more or less. About 3,000 trips a day have two stops with the same last time (and about 2,700 with the same first time), and the SQL picked either one, so B's direction and A's first stop could change between runs. Ties now break on the stop sequence, two builds in a row give the same counts, and a test covers it.
 
 ## How to build it
 
-`make transfers DAYS=2026-11-25,2026-11-29` writes one Parquet file per day to `data/datasets/transfers/`, with a JSON manifest next to it: row count, held count, the hash of the SQL, the git commit, and the counts of what was left out. The SQL is `python/src/umstieg/sql/transfers.sql`. On my laptop, on power, a weekday takes about three minutes and a Saturday a bit over one.
+`make transfers DAYS=2026-11-25,2026-11-29` writes one Parquet file per day to `data/datasets/transfers/`, with a JSON manifest next to it: row count, held count, the hash of the SQL, the git commit, and the counts of what was left out. The SQL is `python/src/umstieg/sql/transfers.sql`. On my laptop, on power, a weekday takes about three minutes and a Sunday a bit over one.
 
 ## Known gaps
 
