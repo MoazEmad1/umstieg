@@ -42,6 +42,10 @@ Then I built the real thing for 25 and 29 November and looked at it: 2,614,545 r
 
 The first build wasn't repeatable. Rebuilding the same days gave a few hundred rows more or less. About 3,000 trips a day have two stops with the same last time (and about 2,700 with the same first time), and the SQL picked either one, so B's direction and A's first stop could change between runs. Ties now break on the stop sequence, two builds in a row give the same counts, and a test covers it.
 
+A day's rows also depend on the next day being loaded. Trips that run past midnight get their last updates from the next day's snapshots. When I rebuilt 25 and 29 November after loading 18 November to 1 December, 25 November had 2,615,134 rows instead of 2,614,545 and 29 November 1,218,233 instead of 1,218,207. About 60,000 of each day's changes came from snapshots fetched the day after. A day is only complete once the day after it is in Postgres.
+
+Gaps in the feed don't show up as missed connections. If there's no actual arrival for A or no actual departure for B, the row isn't built at all. Compared with Tuesday 24 November, Thursday 19 November has about half the rows between 13:00 and 16:00, and Tuesday 1 December has 30 to 60% fewer between 4:00 and 10:00.
+
 ## How to build it
 
 `make transfers DAYS=2026-11-25,2026-11-29` writes one Parquet file per day to `data/datasets/transfers/`, with a JSON manifest next to it: row count, held count, the hash of the SQL, the git commit, and the counts of what was left out. The SQL is `python/src/umstieg/sql/transfers.sql`. On my laptop, on power, a weekday takes about three minutes and a Sunday a bit over one.
