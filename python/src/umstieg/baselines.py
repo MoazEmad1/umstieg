@@ -13,12 +13,14 @@ def day_type(day: date) -> str:
     return {5: "saturday", 6: "sunday"}.get(day.weekday(), "weekday")
 
 
-def load(data_dir: Path, days: list[date]) -> pl.DataFrame:
+def load(data_dir: Path, days: list[date], columns: list[str] | None = None) -> pl.DataFrame:
     frames = []
     for day in days:
         path = data_dir / f"{day.isoformat()}.parquet"
         frames.append(
-            pl.read_parquet(path).with_columns(day=pl.lit(day), day_type=pl.lit(day_type(day)))
+            pl.read_parquet(path, columns=columns).with_columns(
+                day=pl.lit(day), day_type=pl.lit(day_type(day))
+            )
         )
     return pl.concat(frames, how="vertical_relaxed")
 
@@ -63,6 +65,14 @@ def predict_day(rows: pl.DataFrame, day: date, history_days: int) -> pl.DataFram
         .when(slack_ok)
         .then(pl.col("slack_p"))
         .otherwise(pl.col("base_rate")),
+        history_n=pl.when(kind_ok)
+        .then(pl.col("kind_n"))
+        .when(any_ok)
+        .then(pl.col("any_n"))
+        .when(slack_ok)
+        .then(pl.col("slack_n"))
+        .otherwise(0)
+        .cast(pl.Int64),
         history_level=pl.when(kind_ok)
         .then(pl.lit("connection, same kind of day"))
         .when(any_ok)

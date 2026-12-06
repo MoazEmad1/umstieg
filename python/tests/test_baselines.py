@@ -73,18 +73,22 @@ def test_history_falls_back_level_by_level():
 
     assert by_route["A1"]["history_level"] == "connection, same kind of day"
     assert by_route["A1"]["history"] == pytest.approx(0.75)
+    assert by_route["A1"]["history_n"] == 20
 
     assert by_route["A2"]["history_level"] == "connection, any day"
     assert by_route["A2"]["history"] == pytest.approx(0.5)
+    assert by_route["A2"]["history_n"] == 20
 
     assert by_route["A3"]["history_level"] == "modes and slack"
     assert by_route["A3"]["history"] == pytest.approx(25 / 40)
+    assert by_route["A3"]["history_n"] == 40
 
     weekday_rows = 20 + 10
     weekday_held = 15 + 10
     assert by_route["A4"]["history_level"] == "base rate"
     assert by_route["A4"]["history"] == pytest.approx(weekday_held / weekday_rows)
     assert by_route["A4"]["base_rate"] == pytest.approx(weekday_held / weekday_rows)
+    assert by_route["A4"]["history_n"] == 0
 
 
 def test_history_never_uses_the_test_day():
