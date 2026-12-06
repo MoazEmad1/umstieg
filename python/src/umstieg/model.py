@@ -126,15 +126,21 @@ def training_sample(
     return pl.concat(parts, how="vertical_relaxed")
 
 
-def fit(train: pl.DataFrame, seed: int) -> dict:
+def fit(train: pl.DataFrame, seed: int, kinds: tuple[str, ...] = ("logistic", "boosting")) -> dict:
     encoder = Encoder(train)
     y = train["held"].to_numpy()
+    makers = {"boosting": lambda: boosting(seed), "logistic": logistic}
     models = {}
     for h in HORIZONS:
         x = encoder.matrix(features(train, h))
-        models[("boosting", h)] = boosting(seed).fit(x, y)
-        models[("logistic", h)] = logistic().fit(x, y)
+        for kind in kinds:
+            models[(kind, h)] = makers[kind]().fit(x, y)
     return {"encoder": encoder, "models": models}
+
+
+def predict(fitted: dict, frame: pl.DataFrame, kind: str, h: int) -> np.ndarray:
+    x = fitted["encoder"].matrix(features(frame, h))
+    return fitted["models"][(kind, h)].predict_proba(x)[:, 1]
 
 
 def score_day(fitted: dict, frame: pl.DataFrame) -> pl.DataFrame:
