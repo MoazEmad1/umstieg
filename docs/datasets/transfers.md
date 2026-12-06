@@ -44,6 +44,8 @@ The first build wasn't repeatable. Rebuilding the same days gave a few hundred r
 
 A day's rows also depend on the next day being loaded. Trips that run past midnight get their last updates from the next day's snapshots. When I rebuilt 25 and 29 November after loading 18 November to 1 December, 25 November had 2,615,134 rows instead of 2,614,545 and 29 November 1,218,233 instead of 1,218,207. About 60,000 of each day's changes came from snapshots fetched the day after. A day is only complete once the day after it is in Postgres.
 
+It isn't only trips past midnight. The feed keeps changing a stop's times after the stop has passed: on 25 November, 19% of the stop time changes came after the departure time they carry, 4% more than 15 minutes after and about 3,300 more than an hour after. The snapshot archives are cut at midnight UTC, which is 1:00 in Berlin, so departures in the last hour or so of an archive are still being corrected in the next one. Loading 2 December changed 874 departure times on 1 December, all of them before the cut, flipped 54 labels and left 1,175 fewer rows. I checked this by rebuilding 1 December from the change table with and without the snapshots after the cut, which gives exactly the old and the new counts.
+
 Gaps in the feed don't show up as missed connections. If there's no actual arrival for A or no actual departure for B, the row isn't built at all. Compared with Tuesday 24 November, Thursday 19 November has about half the rows between 13:00 and 16:00, and Tuesday 1 December has 30 to 60% fewer between 4:00 and 10:00.
 
 ## How to build it
