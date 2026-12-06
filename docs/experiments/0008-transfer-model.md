@@ -1,6 +1,6 @@
 # 0008: Can a model beat the feed on missed connections?
 
-Status: predictions written · 2026-12-05.
+Status: done · predictions 2026-12-05, results 2026-12-06.
 
 ## Why
 
@@ -60,3 +60,41 @@ For all test rows together unless they say otherwise.
 A make target trains both models, scores them and the 0007 baselines on the test rows, and writes `docs/experiments/0008/output.txt`. Tests on small hand-made tables cover the features, the train and test split and the monotonic constraint.
 
 If a prediction is wrong, I write down why I think it was, and I don't change the thresholds.
+
+## Results
+
+The full output is in [0008/output.txt](0008/output.txt). `make model` wrote it in six minutes. All 22 days from 11 November to 2 December were built at commit 8c7dfde. The training sample has 3,999,997 rows. Boosting stopped early, on 10% of the training rows, after 694, 618 and 677 iterations at 5, 10 and 20 minutes. I'd raised scikit-learn's default cap of 100 to 3,000 before this run because a timing check on other days hit the cap; nothing else was changed from the defaults.
+
+There are 14,964,140 test rows and 10.9% of them are missed. That's 1,175 rows fewer than in 0007, all on 1 December, which I rebuilt after loading 2 December. I expected more rows, not fewer, and I haven't checked why. The baselines on these rows give the same numbers as in 0007 to four decimals.
+
+| minutes | feed | logistic | boosting |
+|---|---|---|---|
+| 5 | 0.0652 | 0.0541 | 0.0514 |
+| 10 | 0.0737 | 0.0595 | 0.0571 |
+| 20 | 0.0854 | 0.0672 | 0.0650 |
+
+Those are Brier scores. History is 0.0873 and the base rate 0.0968.
+
+**P1. Right.** Boosting beats the feed at every horizon, by 21% at 5 minutes, 23% at 10 and 24% at 20. It also beats it in every mode pair with at least 10,000 test rows, at both 5 and 20 minutes, and on every type of day.
+
+**P2. Right, just.** The gain is 21.2% at 5 minutes and 23.9% at 20.
+
+**P3. Right.** Boosting beats the logistic regression at every horizon, by 0.002 to 0.003. The logistic regression is badly calibrated at the edges: at 5 minutes, rows it puts below 10% hold 6.6% of the time against a predicted 2.3%.
+
+**P4. Wrong.** Boosting is close at the top and bottom but too pessimistic in the middle. At 5 minutes the 0.4 group predicts 45.1% and 49.4% hold, and the 0.5 group 55.5% against 60.4%. At 20 minutes the 0.3 and 0.4 groups are 5.3 and 6.4 points out. The 0.8 group is 1.3 to 1.7 points too optimistic at every horizon. It isn't a different miss rate between the weeks: 11.1% of the training days' connections were missed and 10.9% of the test days'. My guess is that what a connection's history means changes from one week to the next, for example roadworks that end, so a model fitted on one week reads the next week's history a little wrong. A calibration step fitted on a day after the training days, before the test days, would show whether that's it.
+
+**P5. Right, by a hair.** At 5 minutes boosting catches 54.7% of misses against the feed's 54.4%, with 5.33% false comfort against 5.37%. Per mode pair it's mixed: boosting has less false comfort in 11 of 25 pairs. The biggest gain is S-Bahn to U-Bahn, from 8.2% to 6.4%. At a cut-off of 0.5 the model and the feed mostly agree; the gain is in the probabilities between.
+
+**P6. Right.** Boosting at 10 minutes (0.0571) beats the feed at 5 (0.0652). Even at 20 minutes it's level with the feed at 5 (0.0650 against 0.0652).
+
+Five right, one wrong.
+
+## What it means
+
+A model that knows how much the forecast has to spare, how the connection did last week and how much that's worth can tell a rider 10 or even 20 minutes ahead about as much as the feed tells them at 5. That's the reason this project exists. The gain over the feed at the same horizon holds on every day type and every mode pair I looked at.
+
+It isn't ready to show riders yet. In the middle of the range, where the decision matters, it says 45% when the answer is 49%. Before alerts depend on it, the next step is a calibration fitted on held-out days and a check that it lasts more than one week.
+
+## Mistakes
+
+I raised the boosting iteration cap after a timing check, before this run but after writing the predictions. The check used test days for timing only and printed no scores. It doesn't touch any prediction, but it was a choice made after the predictions were written.
