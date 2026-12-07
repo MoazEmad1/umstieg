@@ -107,3 +107,24 @@ By the rule I wrote before the run, the repaired model is the model from now on:
 ## Mistakes
 
 In the predictions I wrote that the repair keeps the promise within five minutes on its grid. It doesn't quite. Moving 30 seconds forward also moves the five-minute window, so if the highest value in the window was right at its far end, it drops out and the probability can still go down. The repair makes drops rarer, but it doesn't rule them out, and I haven't measured how often they're left. The test I wrote only checked a case where this can't happen. Before the final evaluation I'll either measure the repaired model the same way as the free one or replace the window with a running maximum over all lower slack, which does keep the promise.
+
+## Follow-up: a repair that keeps the promise
+
+Predictions written 2026-12-07, before running anything.
+
+The model sees forecast slack only through at most 254 cut points, so for one row, with everything else fixed, its probability is a step function of forecast slack. That means I can take the highest probability over all lower slack exactly: evaluate the row at every cut point below its own value and keep the maximum. The result can never go down when slack goes up, by construction.
+
+I'm not sure it's safe, though. Taking a maximum over many points picks up the free model's upward wiggles, so it raises probabilities a little everywhere, more than the five-minute window did. Worse, the free model may give high probabilities at very negative forecast slack, where the data are thin and some forecasts are simply wrong. A full running maximum would carry such a bump up to every row with more slack and the same other features. If that happens, the lowest groups get too optimistic.
+
+So I test two versions, both exactly monotonic:
+
+- **Running maximum:** the highest probability over all lower forecast slack.
+- **Floored running maximum:** forecast slack below a floor, the 1st percentile of the training rows at that horizon, is treated as the floor, and the maximum runs from there. That cuts off the thin tail.
+
+I score both against the free model on the same million test rows as above, check that neither ever drops when 30, 60 or 300 seconds of forecast slack are added, and write the output to `0012/repair.txt`.
+
+**F1.** The running maximum's Brier score is within 0.0001 of the free model's at every horizon, and every reliability group with at least 1,000 rows is within 2.5 points. Confidence: 45%.
+
+**F2.** The floored running maximum passes the same bar. Confidence: 70%.
+
+The rule, set now: if the running maximum passes, it's the model. If not and the floored version passes, that's the model. If neither passes, I keep the five-minute repair and list its gap as a known limit.
