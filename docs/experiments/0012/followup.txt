@@ -1,0 +1,16 @@
+5 min: training rows with both times from the plan 36743, of which forecast slack differs from planned slack 0
+10 min: training rows with both times from the plan 63726, of which forecast slack differs from planned slack 0
+20 min: training rows with both times from the plan 447535, of which forecast slack differs from planned slack 0
+Probe rows 999999
+5 min: Brier free 0.051031, repaired 0.051028
+  +30 s: down more than 1 point 0.0168, down more than 50 points 14 rows, of which both times from the plan 0, forecast slack equal to planned slack 6
+  +60 s: down more than 1 point 0.0017, down more than 50 points 14 rows, of which both times from the plan 0, forecast slack equal to planned slack 6
+  +300 s: down more than 1 point 0.0076, down more than 50 points 85 rows, of which both times from the plan 0, forecast slack equal to planned slack 58
+10 min: Brier free 0.056448, repaired 0.056453
+  +30 s: down more than 1 point 0.0303, down more than 50 points 5 rows, of which both times from the plan 2, forecast slack equal to planned slack 3
+  +60 s: down more than 1 point 0.0033, down more than 50 points 22 rows, of which both times from the plan 2, forecast slack equal to planned slack 18
+  +300 s: down more than 1 point 0.0148, down more than 50 points 140 rows, of which both times from the plan 16, forecast slack equal to planned slack 108
+20 min: Brier free 0.064192, repaired 0.064200
+  +30 s: down more than 1 point 0.0216, down more than 50 points 48 rows, of which both times from the plan 7, forecast slack equal to planned slack 46
+  +60 s: down more than 1 point 0.0077, down more than 50 points 48 rows, of which both times from the plan 6, forecast slack equal to planned slack 45
+  +300 s: down more than 1 point 0.0424, down more than 50 points 165 rows, of which both times from the plan 64, forecast slack equal to planned slack 155

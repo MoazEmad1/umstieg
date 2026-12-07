@@ -1,6 +1,6 @@
 # 0012: Which constraint does the damage, and can I do without it?
 
-Status: predictions · 2026-12-07.
+Status: done · predictions and results 2026-12-07.
 
 ## Why
 
@@ -67,3 +67,43 @@ I'm writing this rule down now so the result can't move it. If the repaired mode
 A make target fits the four new versions, scores all of them on the test rows, runs the promise check and the repair on the 1 million rows, and writes `docs/experiments/0012/output.txt`. Tests on small hand-made tables cover which constraints each version has, that the repair never lowers a probability, and that it removes a drop inside five minutes.
 
 If a prediction is wrong, I write down why I think it was, and I don't change the thresholds.
+
+## Results
+
+The full output is in [0012/output.txt](0012/output.txt), written by `make constraints` at commit 506a37c in 17 minutes. The 0008 and free versions came out the same as in 0011.
+
+| version | 0.4 gap at 5 | at 10 | at 20 | worst group, any horizon | Brier at 5 / 10 / 20 |
+|---|---|---|---|---|---|
+| 0008, all three | 4.4 | 5.1 | 6.4 | 6.4 | 0.0514 / 0.0571 / 0.0650 |
+| free, none | -0.3 | 0.1 | 0.8 | 1.7 | 0.0510 / 0.0564 / 0.0642 |
+| no forecast slack | -0.1 | 0.7 | 1.6 | 2.4 | 0.0511 / 0.0568 / 0.0647 |
+| no planned slack | 2.7 | 3.8 | 3.7 | 3.8 | 0.0512 / 0.0567 / 0.0646 |
+| no history | 3.4 | 4.2 | 5.3 | 5.3 | 0.0513 / 0.0570 / 0.0648 |
+
+Gaps are in percentage points on the test rows, share held minus prediction.
+
+The printed Brier scores have four decimals, which isn't enough for P5's bar, and the promise check showed some drops of almost 100 points. So after the run I wrote a short follow-up, [0012/followup.py](0012/followup.py), that refits the free model the same way and looks closer at the same 1 million rows. Its output is in [0012/followup.txt](0012/followup.txt).
+
+**P1. Right.** Without the forecast slack constraint the gap is -0.1 points at 5 minutes.
+
+**P2. Wrong.** Without only the planned slack constraint the gap is 2.7 points, not at least 3.0. That constraint does some of the damage too, though less than the forecast slack one.
+
+**P3. Right.** Without only the history constraint the gap is 3.4 points.
+
+**P4. Right on the number, but with a tail I didn't expect.** Adding 60 seconds of forecast slack lowers the free model's probability by more than a point on 0.17% of rows at 5 minutes, and on at most 0.77% at any horizon. Adding 30 seconds does it more often, 1.7% to 3.0%. But a few rows drop a lot: 14 of the million drop by more than 50 points at 5 minutes, and at worst a probability falls from almost 1 to almost 0. The follow-up shows that few of them are rows whose times fell back to the timetable (none at 5 minutes). Most of them, though only 6 of the 14 at 5 minutes, are rows where the forecast slack equals the planned slack, so both trains are on time.
+
+**P5. Right.** Unrounded, the repaired model's Brier score differs from the free model's by at most 0.00001, and every reliability group on the million rows is within 1.7 points.
+
+Four right, one wrong.
+
+## What it means
+
+My reading of the code was mostly right. The constraint on forecast slack does most of the damage, the one on planned slack some, and the one on history the least. Even with the history constraint alone left out, the other two still leave a 3.4 point gap, so it's the combination of the constraints with the clipping that hurts, not one bad rule.
+
+The big drops worry me more than the score. My guess is that most times in the data are whole minutes, so a forecast slack 30 seconds off the minute is rare, and with no constraint the trees can put almost anything there. That fits 30 seconds giving more drops than 60. I haven't checked it.
+
+By the rule I wrote before the run, the repaired model is the model from now on: the free model, with each probability raised to the highest it gives over the five minutes of less slack. It keeps the free model's score and calibration.
+
+## Mistakes
+
+In the predictions I wrote that the repair keeps the promise within five minutes on its grid. It doesn't quite. Moving 30 seconds forward also moves the five-minute window, so if the highest value in the window was right at its far end, it drops out and the probability can still go down. The repair makes drops rarer, but it doesn't rule them out, and I haven't measured how often they're left. The test I wrote only checked a case where this can't happen. Before the final evaluation I'll either measure the repaired model the same way as the free one or replace the window with a running maximum over all lower slack, which does keep the promise.
