@@ -1,4 +1,4 @@
-.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines model calibration unseen fitting constraints
+.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines model calibration unseen fitting constraints repair
 
 up: .env
 	docker compose up -d --wait
@@ -52,6 +52,9 @@ fitting:
 constraints:
 	mkdir -p docs/experiments/0012
 	cd python && uv run --locked python -m umstieg.constraints 2026-11-18 2026-11-24 2026-11-25 2026-12-01 > ../docs/experiments/0012/output.txt
+
+repair:
+	cd python && uv run --locked python -m umstieg.repair 2026-11-18 2026-11-24 2026-11-25 2026-12-01 > ../docs/experiments/0012/repair.txt
 
 collector: .env
 	mkdir -p data/raw
