@@ -1,4 +1,4 @@
-.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines model calibration
+.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines model calibration unseen
 
 up: .env
 	docker compose up -d --wait
@@ -40,6 +40,10 @@ model:
 calibration:
 	mkdir -p docs/experiments/0009
 	cd python && uv run --locked python -m umstieg.calibration 2026-11-18 2026-11-22 2026-11-24 2026-12-01 > ../docs/experiments/0009/output.txt
+
+unseen:
+	mkdir -p docs/experiments/0010
+	cd python && uv run --locked python -m umstieg.unseen 2026-11-18 2026-11-24 > ../docs/experiments/0010/output.txt
 
 collector: .env
 	mkdir -p data/raw

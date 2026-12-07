@@ -114,13 +114,24 @@ def row_count(data_dir: Path, day: date) -> int:
     )
 
 
+def sample_fraction(data_dir: Path, days: list[date], rows: int) -> float:
+    total = sum(row_count(data_dir, d) for d in days)
+    return min(1.0, rows / total)
+
+
+def split_day(frame: pl.DataFrame, fraction: float, seed: int) -> tuple[pl.DataFrame, pl.DataFrame]:
+    indexed = frame.with_row_index("row_index")
+    sampled = indexed.sample(fraction=fraction, seed=seed)
+    rest = indexed.join(sampled.select("row_index"), on="row_index", how="anti")
+    return sampled.drop("row_index"), rest.drop("row_index")
+
+
 def training_sample(
     data_dir: Path, days: list[date], history_days: int, rows: int, seed: int
 ) -> pl.DataFrame:
-    total = sum(row_count(data_dir, d) for d in days)
-    fraction = min(1.0, rows / total)
+    fraction = sample_fraction(data_dir, days, rows)
     parts = [
-        with_history(data_dir, d, history_days).sample(fraction=fraction, seed=seed + i)
+        split_day(with_history(data_dir, d, history_days), fraction, seed + i)[0]
         for i, d in enumerate(days)
     ]
     return pl.concat(parts, how="vertical_relaxed")
