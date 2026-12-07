@@ -128,3 +128,21 @@ I score both against the free model on the same million test rows as above, chec
 **F2.** The floored running maximum passes the same bar. Confidence: 70%.
 
 The rule, set now: if the running maximum passes, it's the model. If not and the floored version passes, that's the model. If neither passes, I keep the five-minute repair and list its gap as a known limit.
+
+### Results of the follow-up
+
+The output is in [0012/repair.txt](0012/repair.txt), written by `make repair`. I ran it once before committing the code, saw that the Brier scores were printed with four decimals, which can't settle a bar of 0.0001, changed the print to six decimals and ran it again. Nothing else changed between the runs, and the numbers below are from the second one. The floor is -660 seconds of forecast slack at 5 and 10 minutes and -540 at 20.
+
+Neither version ever lowers a probability when 30, 60 or 300 seconds of forecast slack are added, on any of the million rows at any horizon. The free model does on about 80,000 to 300,000 rows, depending on the step and horizon.
+
+| version | Brier at 5 | at 10 | at 20 | worst group |
+|---|---|---|---|---|
+| free | 0.051031 | 0.056448 | 0.064192 | 1.7 |
+| running maximum | 0.051174 | 0.057036 | 0.064763 | 3.8 |
+| floored | 0.051053 | 0.056482 | 0.064211 | 1.6 |
+
+**F1. Wrong.** The running maximum is worse than the free model by 0.00014, 0.00059 and 0.00057, and at 20 minutes the 0.3 group is 3.8 points too optimistic. That's the risk I described: a high probability somewhere far down the slack range is carried up to every row with more slack.
+
+**F2. Right.** The floored version is within 0.00004 of the free model at every horizon, and every reliability group is within 1.6 points.
+
+By the rule above, the model from now on is the free model with the floored running maximum. It never tells a rider that more time to spare makes the connection less likely to hold, and it costs almost nothing. Below the floor, at more than nine or eleven minutes of negative slack, every row gets the probability at the floor.
