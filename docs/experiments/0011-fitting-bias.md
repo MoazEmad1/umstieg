@@ -1,6 +1,6 @@
 # 0011: What makes the model pessimistic in the middle?
 
-Status: predictions · 2026-12-07.
+Status: done · predictions and results 2026-12-07.
 
 ## Why
 
@@ -58,3 +58,35 @@ For each version, group and horizon: the reliability table in tenths, the Brier 
 A make target fits the three versions, scores them on the three groups, and writes `docs/experiments/0011/output.txt`. Tests on small hand-made tables cover that the free version has no constraints, that the long version runs every round, and that the 0008 version is unchanged.
 
 If a prediction is wrong, I write down why I think it was, and I don't change the thresholds.
+
+## Results
+
+The full output is in [0011/output.txt](0011/output.txt), written by `make fitting` at commit 5825e17 in 32 minutes. The 0008 version came out the same as before: 694, 618 and 677 rounds and the same scores. The free version stopped much earlier, after 171, 308 and 371 rounds.
+
+| version | 0.4 gap at 5, unsampled | 0.4 gap at 5, test | Brier on test at 5 / 10 / 20 |
+|---|---|---|---|
+| 0008 | 4.0 | 4.4 | 0.0514 / 0.0571 / 0.0650 |
+| free | 1.1 | -0.3 | 0.0510 / 0.0564 / 0.0642 |
+| long | 4.9 | 6.2 | 0.0517 / 0.0574 / 0.0654 |
+
+The gaps are in percentage points, share held minus prediction.
+
+**P1. Right.** Without the constraints the gap on the unsampled rows is 1.1 points at 5 minutes and under a point at 10 and 20. It isn't only the 0.4 group: on the test rows every group of the free model is within 1.7 points at every horizon. That's closer than the calibrated model in 0009 (2.6), without a calibration step.
+
+**P2. Right.** With 3,000 rounds the gap grows on the unsampled rows (4.9 points) and shrinks on the sampled rows (2.4), the pattern of a model learning its own rows.
+
+**P3. Wrong, in the good direction.** The free model doesn't cost a little, it gains: its Brier score on the test rows is 0.0004, 0.0007 and 0.0008 lower than 0008's at 5, 10 and 20 minutes. That's more than calibration gained in 0009, and the free model also beats the 0009 calibrated model at every horizon (0.0514, 0.0572 and 0.0653).
+
+**P4. Right.** The long model is worse than 0008's on the test rows at every horizon, by 0.0003 or 0.0004.
+
+**P5. Wrong.** The free model's gap on the test rows is -0.3 points.
+
+Three right, two wrong.
+
+## What it means
+
+The constraints are the cause, and I gave that only 25%. My reasoning was that a constrained fit pools rows and pooled rows get their average, so constraints should cost sharpness, not calibration. That's true for the best constrained fit, but scikit-learn doesn't find it: it builds one tree at a time and clips each leaf value to bounds set by the splits above it. My guess now is that this greedy clipping drags the low and middle range down; I haven't checked it inside the trees. I should have weighted the way it's implemented more than the way it's meant to work.
+
+The direction of the early-stopping argument held up: more rounds made the model worse on rows it hadn't seen, not better.
+
+This changes the plan. The free model is better calibrated and scores better than anything so far, so the calibration step from 0009 isn't needed. But the constraints were there for a reason: a rider with more time to spare shouldn't get a lower probability. Before I drop them I need to know which constraint does the damage, and how often the free model actually breaks the rule, and by how much. That's the next experiment.
