@@ -1,6 +1,6 @@
 # 0010: Is the model pessimistic on any day it hasn't seen?
 
-Status: predictions · 2026-12-06.
+Status: done · predictions 2026-12-06, results 2026-12-07.
 
 ## Why
 
@@ -51,3 +51,35 @@ The reliability table in tenths, for each group and horizon, and the Brier score
 A make target fits the eight models, scores the three groups and writes `docs/experiments/0010/output.txt`, with reliability tables per group and horizon and the 0.4 gap per left-out day. Tests on small hand-made tables cover that the sampled and unsampled rows split each day without overlap, and that each left-out model never sees its day.
 
 If a prediction is wrong, I write down why I think it was, and I don't change the thresholds.
+
+## Results
+
+The full output is in [0010/output.txt](0010/output.txt), written by `make unseen` at commit 73e9dd2 in 25 minutes. The model on all seven days came out the same as 0008's again: 3,999,997 sampled rows and 694, 618 and 677 iterations.
+
+| group | rows | Brier at 5 | at 10 | at 20 | 0.4 gap at 5 |
+|---|---|---|---|---|---|
+| sampled | 3,999,997 | 0.0505 | 0.0562 | 0.0640 | 3.2 |
+| unsampled | 11,512,427 | 0.0509 | 0.0565 | 0.0644 | 4.0 |
+| left out | 15,512,424 | 0.0515 | 0.0572 | 0.0654 | 4.7 |
+
+The gap is in percentage points, share held minus prediction. On the test week of 0008 it was 4.4.
+
+**P1. Wrong.** The model is too pessimistic in the middle even on the rows it was fitted on. At 5 minutes the 0.3 group predicts 34.5% and 39.3% hold, 4.8 points out, and the 0.2 to 0.5 groups are 2.5 to 4.8 points out at every horizon. The 0.0 group and the 0.7 to 0.9 groups are within about a point.
+
+**P2. Wrong.** On the unsampled rows the 0.4 group at 5 minutes is 4.0 points out, not within 1.5. The rows the model didn't see look like the rows it did.
+
+**P3. Wrong.** On the left-out days the gap at 5 minutes is 4.7 points, only 0.7 more than on the unsampled rows. At 10 and 20 minutes the difference is bigger, 1.6 and 2.1 points, but the prediction was about 5 minutes.
+
+**P4. Right**, but not for the reason I gave. The gap on the left-out days is 4.7 points, more than 3.3. Most of it is already there on the sampled rows, so the day doesn't explain most of it.
+
+**P5. Right.** The gap at 5 minutes is positive on all seven left-out days, from 0.3 points on Sunday 22 November to 8.5 on Friday 20 November.
+
+Two right, three wrong.
+
+## What it means
+
+My explanation was wrong. The pessimism in the middle isn't about unseen days or about weeks: the model has it on its own training rows. A left-out day adds a little, more at 20 minutes than at 5, and some days much more than others, but that's on top of a bias that's there from the start. The left-out days score 0.0515 at 5 minutes, the same as the test week in 0008 (0.0514), so a week later is no worse than a day the model hasn't seen.
+
+That changes how I read 0008 and 0009. The calibration in 0009 worked mostly because it fixed a bias in the model, not a shift in the data. A model fitted to minimise log loss is usually calibrated on its own training rows, so something in how I fit it pulls the middle down. My first guess is the monotonic constraints: they force a higher history share or more slack to never lower the probability, and if the data disagree for some groups, the model has to compromise somewhere. Early stopping at a few hundred iterations is the other candidate. I haven't tested either.
+
+For now the calibration step stays, because it fixes the bias whatever its cause. Finding the cause is the next question, since a model that's calibrated on its own might not need the extra days for calibration.
