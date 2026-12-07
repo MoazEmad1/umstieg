@@ -15,7 +15,7 @@ def test_default_boosting_is_unchanged():
 
 
 def test_free_boosting_has_no_constraints():
-    params = boosting(0, monotonic=False).get_params()
+    params = boosting(0, frozenset()).get_params()
 
     assert params["monotonic_cst"] is None
     assert params["early_stopping"] is True

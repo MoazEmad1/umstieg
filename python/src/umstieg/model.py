@@ -36,7 +36,14 @@ NUMERIC = [
     "hour",
 ]
 CATEGORICAL = ["a_mode", "b_mode", "day_type", "history_level"]
-INCREASING = {"forecast_slack", "slack", "history"}
+INCREASING = frozenset({"forecast_slack", "slack", "history"})
+CONSTRAINED = {
+    "boosting": INCREASING,
+    "free": frozenset(),
+    "no_forecast_slack": INCREASING - {"forecast_slack"},
+    "no_slack": INCREASING - {"slack"},
+    "no_history": INCREASING - {"history"},
+}
 SOURCE_COLUMNS = (
     CONNECTION
     + ["a_mode", "b_mode", "slack", "min_transfer_time", "walk_from_timetable", "hour", "held"]
@@ -79,12 +86,15 @@ class Encoder:
 
 
 def boosting(
-    seed: int, monotonic: bool = True, early_stopping: bool = True, rounds: int = 3000
+    seed: int,
+    increasing: frozenset[str] = INCREASING,
+    early_stopping: bool = True,
+    rounds: int = 3000,
 ) -> HistGradientBoostingClassifier:
     columns = NUMERIC + CATEGORICAL
     return HistGradientBoostingClassifier(
         categorical_features=[c in CATEGORICAL for c in columns],
-        monotonic_cst=[1 if c in INCREASING else 0 for c in columns] if monotonic else None,
+        monotonic_cst=[1 if c in increasing else 0 for c in columns] if increasing else None,
         max_iter=rounds,
         early_stopping=early_stopping,
         random_state=seed,
@@ -147,17 +157,19 @@ def fit(
 ) -> dict:
     encoder = Encoder(train)
     y = train["held"].to_numpy()
-    makers = {
-        "boosting": lambda: boosting(seed, rounds=rounds),
-        "free": lambda: boosting(seed, monotonic=False, rounds=rounds),
-        "long": lambda: boosting(seed, early_stopping=False, rounds=rounds),
-        "logistic": logistic,
-    }
+
+    def make(kind: str):
+        if kind == "logistic":
+            return logistic()
+        if kind == "long":
+            return boosting(seed, early_stopping=False, rounds=rounds)
+        return boosting(seed, CONSTRAINED[kind], rounds=rounds)
+
     models = {}
     for h in HORIZONS:
         x = encoder.matrix(features(train, h))
         for kind in kinds:
-            models[(kind, h)] = makers[kind]().fit(x, y)
+            models[(kind, h)] = make(kind).fit(x, y)
     return {"encoder": encoder, "models": models}
 
 
