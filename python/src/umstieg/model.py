@@ -78,13 +78,15 @@ class Encoder:
         return np.column_stack([numeric, *codes])
 
 
-def boosting(seed: int) -> HistGradientBoostingClassifier:
+def boosting(
+    seed: int, monotonic: bool = True, early_stopping: bool = True, rounds: int = 3000
+) -> HistGradientBoostingClassifier:
     columns = NUMERIC + CATEGORICAL
     return HistGradientBoostingClassifier(
         categorical_features=[c in CATEGORICAL for c in columns],
-        monotonic_cst=[1 if c in INCREASING else 0 for c in columns],
-        max_iter=3000,
-        early_stopping=True,
+        monotonic_cst=[1 if c in INCREASING else 0 for c in columns] if monotonic else None,
+        max_iter=rounds,
+        early_stopping=early_stopping,
         random_state=seed,
     )
 
@@ -137,10 +139,20 @@ def training_sample(
     return pl.concat(parts, how="vertical_relaxed")
 
 
-def fit(train: pl.DataFrame, seed: int, kinds: tuple[str, ...] = ("logistic", "boosting")) -> dict:
+def fit(
+    train: pl.DataFrame,
+    seed: int,
+    kinds: tuple[str, ...] = ("logistic", "boosting"),
+    rounds: int = 3000,
+) -> dict:
     encoder = Encoder(train)
     y = train["held"].to_numpy()
-    makers = {"boosting": lambda: boosting(seed), "logistic": logistic}
+    makers = {
+        "boosting": lambda: boosting(seed, rounds=rounds),
+        "free": lambda: boosting(seed, monotonic=False, rounds=rounds),
+        "long": lambda: boosting(seed, early_stopping=False, rounds=rounds),
+        "logistic": logistic,
+    }
     models = {}
     for h in HORIZONS:
         x = encoder.matrix(features(train, h))
