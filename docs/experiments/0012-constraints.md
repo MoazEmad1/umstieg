@@ -146,3 +146,7 @@ Neither version ever lowers a probability when 30, 60 or 300 seconds of forecast
 **F2. Right.** The floored version is within 0.00004 of the free model at every horizon, and every reliability group is within 1.6 points.
 
 By the rule above, the model from now on is the free model with the floored running maximum. It never tells a rider that more time to spare makes the connection less likely to hold, and it costs almost nothing. Below the floor, at more than nine or eleven minutes of negative slack, every row gets the probability at the floor.
+
+## Intervals, 2026-12-08
+
+The comparisons above, with intervals over days and seeds, are in [0013](0013-uncertainty.md).

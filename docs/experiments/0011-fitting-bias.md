@@ -90,3 +90,7 @@ The constraints are the cause, and I gave that only 25%. My reasoning was that a
 The direction of the early-stopping argument held up: more rounds made the model worse on rows it hadn't seen, not better.
 
 This changes the plan. The free model is better calibrated and scores better than anything so far, so the calibration step from 0009 isn't needed. But the constraints were there for a reason: a rider with more time to spare shouldn't get a lower probability. Before I drop them I need to know which constraint does the damage, and how often the free model actually breaks the rule, and by how much. That's the next experiment.
+
+## Intervals, 2026-12-08
+
+The comparisons above, with intervals over days and seeds, are in [0013](0013-uncertainty.md).

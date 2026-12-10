@@ -102,3 +102,7 @@ I raised the boosting iteration cap after a timing check, before this run but af
 ## Follow-up, 2026-12-06
 
 The 1,175 missing rows on 1 December come from the feed correcting stops after they've passed. Departures in the last hour before the archive's cut at midnight UTC were corrected by snapshots in the 2 December archive, which changed which connections were found and flipped 54 labels. [The dataset doc](../datasets/transfers.md) has the details. It doesn't change any result here: every training and test day, and its history, had the day after it loaded.
+
+## Intervals, 2026-12-08
+
+The comparisons above, with intervals over days and seeds, are in [0013](0013-uncertainty.md).

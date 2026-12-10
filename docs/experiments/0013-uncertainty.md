@@ -1,6 +1,6 @@
 # 0013: How sure am I of the numbers so far?
 
-Status: predictions written 2026-12-07, before running anything.
+Status: done · predictions 2026-12-07, results 2026-12-08.
 
 ## Why
 
@@ -108,3 +108,52 @@ I'm writing this down now so the result can't move it.
 A make target fits the 0008 and free models for each seed, scores every test day one at a time, writes the per-day table, and prints the intervals, the per-day differences and the seed spread to `docs/experiments/0013/output.txt`. Tests on small hand-made tables cover the pooling of a draw, that drawing the same days twice counts them twice, and that the interval of a difference that's positive on every day lies above zero.
 
 If a prediction is wrong, I write down why I think it was, and I don't change the thresholds.
+
+## Results
+
+The full output is in [0013/output.txt](0013/output.txt) and the per-day table in [0013/days.csv](0013/days.csv), both written by `make uncertainty` at commit 838c6be in 98 minutes. Seed 0 reproduces the earlier numbers: the free model scores 0.0510, 0.0564 and 0.0642 on the whole test week and the constrained one 0.0514, 0.0571 and 0.0650, with the same rounds as before. The feed and history match 0007.
+
+Intervals are 95%, from 10,000 draws of a seed and seven days. Differences are first minus second, so above zero means the second is better.
+
+| comparison | seed 0 | interval | days above zero |
+|---|---|---|---|
+| feed minus model at 5 | 0.0142 | 0.0113 to 0.0164 | 7 |
+| feed minus model at 10 | 0.0172 | 0.0137 to 0.0198 | 7 |
+| feed minus model at 20 | 0.0212 | 0.0171 to 0.0242 | 7 |
+| feed at 5 minus model at 10 | 0.0087 | 0.0063 to 0.0105 | 7 |
+| feed at 5 minus model at 20 | 0.0010 | -0.0008 to 0.0023 | 5 |
+| constrained minus model at 5 | 0.00040 | 0.00031 to 0.00050 | 7 |
+| constrained minus model at 10 | 0.00060 | 0.00047 to 0.00071 | 7 |
+| constrained minus model at 20 | 0.00084 | 0.00070 to 0.00096 | 7 |
+| model minus free at 5 | 0.000018 | -0.000095 to 0.000034 | 6 |
+| model minus free at 10 | 0.000037 | -0.000004 to 0.000049 | 7 |
+| model minus free at 20 | 0.000023 | -0.000001 to 0.000028 | 7 |
+| history minus feed at 5 | 0.0221 | 0.0199 to 0.0241 | 7 |
+
+**P1. Right.** At every horizon the interval of feed minus model is well above zero, and the model is better on all seven days. The gain on the weekend is about half the weekday gain: at 5 minutes 0.0076 on Saturday and 0.0068 on Sunday, against 0.0136 to 0.0188 on weekdays.
+
+**P2. Right.** The model at 10 minutes beats the feed at 5 with an interval of 0.0063 to 0.0105, and on every day.
+
+**P3. Right.** The interval of feed at 5 minus model at 20 runs from -0.0008 to 0.0023. The model at 20 minutes is better on the five weekdays and worse on Saturday (by 0.0041) and Sunday (by 0.0017). I'd reasoned that Saturday would be worse and Sunday slightly better, so the direction on Sunday was wrong, but the interval came out as predicted.
+
+**P4. Right.** The model beats the constrained one at every horizon, on every day, with intervals from 0.0003 to 0.0010.
+
+**P5. Right.** Over the five seeds the model's whole-week score moves by 0.00007, 0.00005 and 0.00004 at 5, 10 and 20 minutes. The free model without the repair moves more at 5 minutes, 0.00013, and its rounds there range from 163 to 273.
+
+**P6. Right.** The upper ends of the repair's cost are 0.000034, 0.000049 and 0.000028, all below 0.0001. All three intervals also reach just below zero. On seeds 2, 3 and 4 the repaired model scores better than the free one at 5 minutes, so the repair sometimes removes a bump that was hurting.
+
+**P7. Right.** The interval of the model's 0.4 gap at 5 minutes is -3.9 to 2.3 points, 6.2 wide.
+
+**P8. Right.** The constrained model's gap minus the model's runs from 2.7 to 7.9 points at 5 minutes, and from 4.2 and 4.6 upwards at 10 and 20.
+
+Eight right. That's less impressive than it sounds: P1, P2 and P4 were close to certain once 0008 and 0011 were in, and the bootstrap over seven days is coarse, as I said above.
+
+## What it means
+
+The main claims hold up. The model is clearly better than the feed at the same horizon and at 10 minutes against the feed at 5. At 20 minutes against the feed at 5 there's no clear difference, so that's how I'll say it from now on. Dropping the constraints is clearly better on every day, and the repair has no clear cost. The seed hardly matters for the repaired model, so later experiments can keep reporting seed 0.
+
+The finding I didn't predict is in the per-day gaps. The model's 0.4 gap at 5 minutes goes from -8.7 points on Saturday and -6.7 on Sunday to 2.6 and 4.9 on Monday and Tuesday. On the weekend the model is too optimistic in the middle of the range by 7 to 9 points, and early in the week a bit too pessimistic. With about 13,000 rows in that group on an average day, chance explains about half a point, not this. The whole-week figure of "within 1.7 points" from 0011 is an average of errors that cancel. The constrained model is pessimistic on every day, which is why its interval is narrow.
+
+My guess is the training week. It has one Saturday and one Sunday, so whatever the model learned about the weekend in the middle of the range comes from two days. I haven't tested that. It means calibration has to be checked per type of day, not just per week, and the final evaluation on 8 to 21 December will show whether it holds with a different weekend.
+
+By the rule I wrote before the run, I'm adding a note to 0007, 0008, 0011 and 0012 that points here, without changing their numbers.

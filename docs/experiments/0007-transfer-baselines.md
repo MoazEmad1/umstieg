@@ -97,3 +97,7 @@ Two things in the data limit all of this. Gaps in the feed drop rows instead of 
 ## Mistakes
 
 When I wrote the predictions I hadn't thought about the next day's snapshots, so the counts for 25 and 29 November in the dataset doc changed slightly with this build. The dataset doc now says why.
+
+## Intervals, 2026-12-08
+
+The comparisons above, with intervals over days and seeds, are in [0013](0013-uncertainty.md).
