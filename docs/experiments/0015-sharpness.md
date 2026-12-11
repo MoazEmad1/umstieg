@@ -1,6 +1,6 @@
 # 0015: Is the model too cautious on days the feed forecasts well?
 
-Status: predictions written 2026-12-11, before running anything.
+Status: done · predictions 2026-12-11, results 2026-12-11.
 
 ## Why
 
@@ -95,3 +95,54 @@ Written now so the result can't move it. The decisions rest on P3 and P4, not on
 A make target scores the model on the twelve days, computes the miss shares, slopes and ceiling, and writes everything to `docs/experiments/0015/output.txt`, with the per-day and per-block tables in `docs/experiments/0015/units.csv`. Tests on small hand-made tables cover the miss share, the relative miss share, the calibration slope on data with a known slope, the 0.05 to 0.95 filter and the within-day subtraction.
 
 If a prediction is wrong, I write down why I think it was, and I don't change the thresholds.
+
+## Results
+
+Everything is in [0015/output.txt](0015/output.txt), with one row per day and per block in [0015/units.csv](0015/units.csv), both written by `make sharpness` at commit e2e8be3 in 25 minutes. The model is the same as in 0013 and 0014: 171, 308 and 371 rounds.
+
+The miss share is far higher than I'd have guessed: 45% to 69% of rows have a forecast gap that's off by a minute or more at 5 minutes. On 25 November, A's arrival alone is off by a minute or more on 44% of rows, while 0006 found 21% of stop events off by that much. Rows here are connections, so a busy transfer stop with a late train counts once per connection, and B's departure is further ahead than 5 minutes when A arrives. I haven't checked whether that explains all of it. It doesn't change the comparisons between days, which are all made the same way, but the level shouldn't be quoted as the feed's accuracy.
+
+At 5 minutes, per day:
+
+| day | miss share | slope |
+|---|---|---|
+| Sat 14 Nov | 0.635 | 0.94 |
+| Sun 15 Nov | 0.480 | 1.08 |
+| Mon 16 Nov | 0.688 | 0.94 |
+| Tue 17 Nov | 0.686 | 0.93 |
+| Wed 25 Nov | 0.635 | 0.98 |
+| Thu 26 Nov | 0.578 | 1.02 |
+| Fri 27 Nov | 0.574 | 1.02 |
+| Sat 28 Nov | 0.471 | 1.13 |
+| Sun 29 Nov | 0.454 | 1.12 |
+| Mon 30 Nov | 0.641 | 0.96 |
+| Tue 1 Dec | 0.672 | 0.93 |
+| Wed 2 Dec | 0.594 | 0.99 |
+
+**P1. Right.** The Spearman correlation between the miss share and the slope over the twelve days is -0.90. I said this would be mostly the weekend against the weekdays, and it isn't: Saturday 14 November had worse forecasts than usual for a Saturday and the model was too sure on it, like on a bad weekday. My picture of four weekend days sitting together at one end was wrong, and the correlation is strong anyway.
+
+**P2. Wrong, narrowly.** The relative miss share correlates at -0.91, the raw one at -0.90. At 10 and 20 minutes and within days the relative share is ahead by more (for blocks at 20 minutes, -0.82 against -0.48). So the model does use the type of day and the hour more than I thought from 0014.
+
+**P3. Right.** Over the eight weekdays the correlation is -0.88. Monday and Tuesday had the worst forecasts in both weeks (miss shares 0.64 to 0.69) and the model was too sure on all four; Thursday and Friday had the best and it was too cautious. The forecasts explain the weekday pattern. Whether Mondays and Tuesdays are forecast worse in general, I can't say from two weeks.
+
+**P4. Right.** Over the 48 blocks, after taking out each day's mean, the Pearson correlation between the miss share and the slope is -0.80 (relative: -0.83). Within a day, hours with worse forecasts have a too-sure model.
+
+**P5. Wrong.** On 29 November the 15 to 19 block has the day's highest miss share (7.4 points above the day's mean) and a slope 0.02 below the mean, as predicted. On 25 November the 10 to 14 block has a miss share 1.0 point below the day's mean and a slope 0.02 above it. One hour with fewer updates, inside five, didn't make that block's forecasts worse. The feed still sent updates in that hour, just fewer, and I don't know how old the forecasts in it really were.
+
+**P6. Right.** Refitting each day's predictions on its own outcomes improves the Brier score over the twelve days by 0.000066 at 5 minutes (0.000069 at 10, 0.000085 at 20). My rough sum said about 0.00007.
+
+Four right, including both predictions the decision rests on.
+
+At 10 and 20 minutes the same holds: the weekday correlation is -0.88 and -0.74, and within days -0.69 and -0.48 for the raw share, -0.86 and -0.82 for the relative one.
+
+The slopes range from 0.93 to 1.13, narrower than the 0.85 to 1.4 I read from 0014's groups. The fit includes rows up to 0.95 and weights all of them, while my reading used a few groups, so the two aren't directly comparable.
+
+## What it means
+
+The guess from 0014 holds up. How sure the model should be depends on how well the feed forecasts on that day and in those hours, and the model can't see that. On days and hours with worse forecasts than usual it's too sure, on better ones too cautious. That's true among weekdays and within days, not just between the weekend and the week.
+
+It matters little for the score. Even a perfect correction per day would gain under 0.0001 Brier. What it affects is whether a probability near an alert threshold means the same thing every day, and that's what a rider would rely on.
+
+By the rule I wrote before the run, P3 and P4 are right, so the next experiment adds a live feature: the miss share of connections whose arrival is already past, over the last hour. Since the relative share did better than I expected, I'll give the model the raw share and let it combine that with the type of day and the hour itself. The live horizon comes after it.
+
+Two things stay open: why the miss share on connections is so much higher than on stop events in 0006, and whether Mondays and Tuesdays are forecast worse in general.
