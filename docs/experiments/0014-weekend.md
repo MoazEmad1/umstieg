@@ -1,6 +1,6 @@
 # 0014: Is it the weekend, or is it the day?
 
-Status: predictions written 2026-12-10, before running anything.
+Status: done · predictions 2026-12-10, results 2026-12-11.
 
 ## Why
 
@@ -68,3 +68,47 @@ I'm writing this down now so the result can't move it.
 A make target fits both models, scores the test week and the unsampled training rows day by day, and writes the middle gap, the day offset, the full reliability per day and the Brier scores with intervals to `docs/experiments/0014/output.txt`. Tests on small hand-made tables cover the middle gap, the day offset, and that unsampled rows never include sampled ones.
 
 If a prediction is wrong, I write down why I think it was, and I don't change the thresholds.
+
+## Results
+
+The full output is in [0014/output.txt](0014/output.txt) and the per-day, per-group table in [0014/days.csv](0014/days.csv), both written by `make weekend` at commit c865f2b in 44 minutes. The one-weekend model reproduces 0013: its 0.4 gap on Saturday 28 November is -8.7 points again, and its Brier scores match seed 0 there.
+
+A correction to the data section first. I wrote that 7 to 10 November would be matched against the timetable I downloaded on 8 November and that I'd count matching trips. The build doesn't match trips at all: it takes stops and stations from the timetable and everything else from the feed. So there was nothing to count. Instead I compared the built days with days of the same type. The share of connections missed is 9.9% on Saturday 7 November, 6.2% on Sunday 8, 11.0% and 12.5% on Monday and Tuesday, all inside the range of the other Saturdays, Sundays and weekdays. The weekend of 7 and 8 November has more rows than later weekends (1.80 and 1.32 million against 1.63 to 1.67 and 1.12 to 1.22). I don't know why, and I used the days as they are. They were built at c865f2b, with the same build query as the other days (same hash in the manifests).
+
+**P1. Wrong.** The middle gap and the day offset have the same sign on only 3 of the 7 test days, and their correlation is -0.18. The day offsets are all small, -0.5 to +0.5 points, because nine in ten rows are predicted above 0.9 and those are close to calibrated on every day.
+
+**P2. Wrong.** On the unsampled training rows, 21 November is at -1.1 points but 22 November is at -2.3, and no training weekday is 2.0 points out (the largest is -1.5 on 18 November). Both halves failed.
+
+**P3. Right, but it doesn't mean what I wanted.** The mean absolute middle gap on 28 and 29 November is 1.34 points with two weekends and 0.58 with one, a ratio of 2.3. The one-weekend number is small for a reason I didn't see coming (below), so this result says little.
+
+**P4. Right.** The one-weekend model minus the two-weekend one is 0.000011, 0.000063 and 0.000039 at 5, 10 and 20 minutes, with day-bootstrap intervals that all include zero.
+
+Two right, and the two that matter most, P1 and P2, wrong.
+
+## What went wrong with the measure
+
+The middle gap pools the groups 0.3 to 0.7. I chose it because a shift of the whole day would move all four groups the same way. The error isn't a shift. Here are the gaps per group at 5 minutes for the one-weekend model, worked out from days.csv as share held minus mean prediction:
+
+| day | 0.1 | 0.2 | 0.6 | 0.7 |
+|---|---|---|---|---|
+| Wed 25 Nov | -0.3 | 0.8 | -0.4 | -1.5 |
+| Thu 26 Nov | -1.8 | -3.6 | 2.1 | 0.4 |
+| Fri 27 Nov | -2.4 | -2.6 | 2.6 | 0.3 |
+| Sat 28 Nov | -5.5 | -8.3 | 5.8 | 3.7 |
+| Sun 29 Nov | -2.0 | -5.6 | 4.2 | 4.3 |
+| Mon 30 Nov | 0.1 | 1.8 | -0.9 | -1.3 |
+| Tue 1 Dec | 1.3 | 3.2 | -2.7 | -2.9 |
+
+On Thursday to Sunday, connections the model calls unlikely hold even less often than it says, and connections it calls likely hold more often. The model is too cautious: its predictions should be spread further apart. On Monday and Tuesday it's the other way round, too sure. Below and above the middle the errors have opposite signs, so the pooled middle gap cancels them, and the day offset, dominated by the rows above 0.9, can't see them. I looked only at the 0.4 group in 0013 and read it as the model being too optimistic, when it was one side of this.
+
+The two-weekend model shows the same pattern on the same days, slightly stronger on Saturday (8.0 points at 0.6 instead of 5.8). A second weekend didn't help. On the unsampled training rows the pattern is weaker and mixed: 20 November leans one way, 18 and 24 November the other.
+
+The table is something I looked for after seeing the results, so it's a description, not a tested claim.
+
+## What it means
+
+My explanation in this experiment was wrong. It isn't that some days the whole network runs worse; it's that on some days the outcome follows the model's inputs more closely than on others. The weekend is the strongest case in this week, but Thursday and Friday have it too, and it survives a second weekend in training.
+
+My guess, untested: it's about how good the feed's own forecasts are that day. When the forecasts are good, the forecast slack decides almost everything and outcomes are sharper than an average day would suggest. On a day with poor forecasts, the same slack means less. The model learns the average and can't tell which kind of day it is.
+
+Neither rule I wrote before the run covers this. P1 was wrong, so the first rule doesn't apply, and a second weekend made the weekend gaps larger rather than halving them, so the second doesn't either. The third rule applies: from now on I report reliability per type of day as well as for the whole week. I'll write down the next step, with its predictions, before running anything.
