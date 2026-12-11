@@ -1,4 +1,4 @@
-.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines model calibration unseen fitting constraints repair uncertainty weekend
+.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines model calibration unseen fitting constraints repair uncertainty weekend sharpness
 
 up: .env
 	docker compose up -d --wait
@@ -63,6 +63,10 @@ uncertainty:
 weekend:
 	mkdir -p docs/experiments/0014
 	cd python && uv run --locked python -m umstieg.weekend 2026-11-18 2026-11-24 2026-11-14 2026-11-24 2026-11-25 2026-12-01 --days-table ../docs/experiments/0014/days.csv > ../docs/experiments/0014/output.txt
+
+sharpness:
+	mkdir -p docs/experiments/0015
+	cd python && uv run --locked python -m umstieg.sharpness 2026-11-18 2026-11-24 2026-11-14..2026-11-17 2026-11-25..2026-12-02 --units ../docs/experiments/0015/units.csv > ../docs/experiments/0015/output.txt
 
 collector: .env
 	mkdir -p data/raw
