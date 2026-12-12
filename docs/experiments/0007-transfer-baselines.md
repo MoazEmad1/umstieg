@@ -2,6 +2,8 @@
 
 Status: done · predictions 2026-12-03, results 2026-12-03.
 
+Note added after [0017](0017-live-horizon.md): the scores here predict at a moment picked using A's actual arrival, which a rider can't know. On a moment known live, the absolute scores are worse, by about 0.006 for the model and 0.007 for the feed at 5 minutes. The comparisons here still stand, because both sides used the same moment.
+
 ## Why
 
 Phase 2 is supposed to say how likely a connection is to hold. Before I train anything, I want to know how far two simple rules get: trusting the feed's own forecast, and looking at how often the same connection held before. Whatever model comes later has to beat both, on the same rows and the same measures, or it isn't worth having.

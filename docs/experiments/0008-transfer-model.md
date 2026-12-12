@@ -2,6 +2,8 @@
 
 Status: done · predictions 2026-12-05, results 2026-12-06.
 
+Note added after [0017](0017-live-horizon.md): the scores here predict at a moment picked using A's actual arrival, which a rider can't know. On a moment known live, the absolute scores are worse, by about 0.006 for the model and 0.007 for the feed at 5 minutes. The comparisons here still stand, because both sides used the same moment.
+
 ## Why
 
 0007 showed that the feed's own forecast is the best simple rule: at 5 minutes it has a Brier score of 0.0652, against 0.0873 for a connection's history. But the feed only says yes or no, it calls most missed connections safe when it's 10 or 20 minutes out, and history was too pessimistic where it had few rows. A model that sees the forecast, the history and how much history there is should do better than either. This experiment checks whether it does, and by how much.

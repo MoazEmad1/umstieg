@@ -2,6 +2,8 @@
 
 Status: done · predictions 2026-12-11, results 2026-12-11.
 
+Note added after [0017](0017-live-horizon.md): the scores here predict at a moment picked using A's actual arrival, which a rider can't know. On a moment known live, the absolute scores are worse, by about 0.006 for the model and 0.007 for the feed at 5 minutes. The comparisons here still stand, because both sides used the same moment.
+
 ## Why
 
 0014 showed that the model's errors from day to day aren't a shift. On Thursday to Sunday of the test week, connections it calls unlikely hold even less often than it says, and those it calls likely hold more often: its predictions are too close together. On Monday and Tuesday they're too far apart. A second weekend in training didn't change that. My guess was that it depends on how good the feed's own forecasts are that day. This experiment tests that guess before I build anything on it.

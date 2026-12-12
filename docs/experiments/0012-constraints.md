@@ -2,6 +2,8 @@
 
 Status: done · predictions and results 2026-12-07.
 
+Note added after [0017](0017-live-horizon.md): the scores here predict at a moment picked using A's actual arrival, which a rider can't know. On a moment known live, the absolute scores are worse, by about 0.006 for the model and 0.007 for the feed at 5 minutes. The comparisons here still stand, because both sides used the same moment.
+
 ## Why
 
 In 0011 the model without monotonic constraints was calibrated within 1.7 points on the test week and had the best Brier score so far. But the constraints were there for a reason: a rider whose connection has more time to spare shouldn't be told it's less likely to hold. Before I drop them I want to know which of the three does the damage, how often a model without them actually breaks that promise, and whether the promise can be kept another way.

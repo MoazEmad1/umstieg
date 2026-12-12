@@ -2,6 +2,8 @@
 
 Status: done · predictions and results 2026-12-06.
 
+Note added after [0017](0017-live-horizon.md): the scores here predict at a moment picked using A's actual arrival, which a rider can't know. On a moment known live, the absolute scores are worse, by about 0.006 for the model and 0.007 for the feed at 5 minutes. The comparisons here still stand, because both sides used the same moment.
+
 ## Why
 
 In 0008 gradient boosting beat the feed at every horizon but was too pessimistic in the middle: at 5 minutes, connections it gave 45% held 49% of the time, and at 20 minutes the gap reached 6 points. The training week and the test week had almost the same miss rate, so I guessed the model reads a connection's history a little differently from one week to the next. If that's right, a calibration fitted on days after the training days should fix most of it, because those days already show the shift.

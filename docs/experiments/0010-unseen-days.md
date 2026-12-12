@@ -2,6 +2,8 @@
 
 Status: done · predictions 2026-12-06, results 2026-12-07.
 
+Note added after [0017](0017-live-horizon.md): the scores here predict at a moment picked using A's actual arrival, which a rider can't know. On a moment known live, the absolute scores are worse, by about 0.006 for the model and 0.007 for the feed at 5 minutes. The comparisons here still stand, because both sides used the same moment.
+
 ## Why
 
 In 0008 the model was too pessimistic in the middle of the range on the test week. I guessed that a connection's history means something a little different from one week to the next. 0009 then showed the same pessimism on the two days straight after the training days, which doesn't fit a slow weekly shift well. There's a simpler explanation: every day has its own disruptions, a signal failure or a crowded event, which hit many connections at once. A model fitted on a sample of rows from some days may learn those days' shocks as if they were general rules, and be too sure of itself on any day that didn't have them.

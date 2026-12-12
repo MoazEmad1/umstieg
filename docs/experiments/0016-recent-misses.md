@@ -2,6 +2,8 @@
 
 Status: done · predictions 2026-12-11, results 2026-12-12.
 
+Note added after [0017](0017-live-horizon.md): the scores here predict at a moment picked using A's actual arrival, which a rider can't know. On a moment known live, the absolute scores are worse, by about 0.006 for the model and 0.007 for the feed at 5 minutes. The comparisons here still stand, because both sides used the same moment.
+
 ## Why
 
 0015 showed that how sure the model should be depends on how well the feed forecasts that day and in those hours: on weekdays the rank correlation between the miss share and the calibration slope was -0.88, and within days -0.80. The model can't see that. By the rule I wrote in 0015, the next step is to give it a live measure of it: the share of recent connections whose forecast gap was off by a minute or more.

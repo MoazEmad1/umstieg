@@ -2,6 +2,8 @@
 
 Status: done · predictions and results 2026-12-07.
 
+Note added after [0017](0017-live-horizon.md): the scores here predict at a moment picked using A's actual arrival, which a rider can't know. On a moment known live, the absolute scores are worse, by about 0.006 for the model and 0.007 for the feed at 5 minutes. The comparisons here still stand, because both sides used the same moment.
+
 ## Why
 
 0010 showed that the model is too pessimistic in the middle of the range even on the rows it was fitted on: at 5 minutes the 0.4 group predicts 45.2% and 48.3% hold. In 0010 I named two suspects, the monotonic constraints and early stopping. Before testing them I looked harder at what the 0010 numbers say.

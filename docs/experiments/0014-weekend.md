@@ -2,6 +2,8 @@
 
 Status: done · predictions 2026-12-10, results 2026-12-11.
 
+Note added after [0017](0017-live-horizon.md): the scores here predict at a moment picked using A's actual arrival, which a rider can't know. On a moment known live, the absolute scores are worse, by about 0.006 for the model and 0.007 for the feed at 5 minutes. The comparisons here still stand, because both sides used the same moment.
+
 ## Why
 
 In 0013 the model's 0.4 gap at 5 minutes swung from day to day on the test week: +1.1 on Wednesday 25 November, -4.2 and -3.7 on Thursday and Friday, -8.7 and -6.7 on the weekend, +2.6 and +4.9 on Monday and Tuesday. On the weekend the model was too optimistic by 7 to 9 points, far more than chance. My guess was that the training week has one Saturday and one Sunday, so whatever the model knows about the weekend comes from two days. The obvious fix is more weekends in training. Before I build on that, I want to know if it's the right explanation.

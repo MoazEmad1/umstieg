@@ -2,6 +2,8 @@
 
 Status: done · predictions 2026-12-07, results 2026-12-08.
 
+Note added after [0017](0017-live-horizon.md): the scores here predict at a moment picked using A's actual arrival, which a rider can't know. On a moment known live, the absolute scores are worse, by about 0.006 for the model and 0.007 for the feed at 5 minutes. The comparisons here still stand, because both sides used the same moment.
+
 ## Why
 
 Every comparison from 0007 to 0012 is one model, fitted once with seed 0, scored once on one week. Some of the differences I based decisions on are small: the free model beats the constrained one by 0.0004 Brier at 5 minutes, the repair costs 0.00002, and in 0008 I called the model at 20 minutes "level" with the feed at 5 on a difference of 0.0002. I don't know which of these would survive another seed or another set of days. Before I build anything else on them, I want an interval on each.
