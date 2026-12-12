@@ -31,7 +31,7 @@ def running_max(
     fitted: dict, frame: pl.DataFrame, kind: str, h: int, floor: float | None = None
 ) -> np.ndarray:
     model = fitted["models"][(kind, h)]
-    x = fitted["encoder"].matrix(features(frame, h))
+    x = fitted["encoder"].matrix(features(frame, h, fitted.get("extra", ())))
     cuts = slack_cuts(model)
     if floor is not None:
         x[:, 0] = np.maximum(x[:, 0], floor)

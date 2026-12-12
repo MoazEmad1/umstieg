@@ -51,7 +51,7 @@ SOURCE_COLUMNS = (
 )
 
 
-def features(frame: pl.DataFrame, h: int) -> pl.DataFrame:
+def features(frame: pl.DataFrame, h: int, extra: tuple[str, ...] = ()) -> pl.DataFrame:
     return frame.select(
         (pl.col(f"forecast_gap_{h}") - pl.col("min_transfer_time")).alias("forecast_slack"),
         "slack",
@@ -62,19 +62,21 @@ def features(frame: pl.DataFrame, h: int) -> pl.DataFrame:
         "history",
         "history_n",
         "hour",
+        *[pl.col(f"{c}_{h}").alias(c) for c in extra],
         *CATEGORICAL,
     )
 
 
 class Encoder:
-    def __init__(self, train: pl.DataFrame):
+    def __init__(self, train: pl.DataFrame, extra: tuple[str, ...] = ()):
+        self.numeric = NUMERIC + list(extra)
         self.vocab = {
             c: {v: i for i, v in enumerate(train[c].drop_nulls().unique().sort())}
             for c in CATEGORICAL
         }
 
     def matrix(self, frame: pl.DataFrame) -> np.ndarray:
-        numeric = frame.select(pl.col(NUMERIC).cast(pl.Float64)).to_numpy()
+        numeric = frame.select(pl.col(self.numeric).cast(pl.Float64)).to_numpy()
         codes = [
             frame[c]
             .replace_strict(self.vocab[c], default=None, return_dtype=pl.Float64)
@@ -90,8 +92,9 @@ def boosting(
     increasing: frozenset[str] = INCREASING,
     early_stopping: bool = True,
     rounds: int = 3000,
+    extra: tuple[str, ...] = (),
 ) -> HistGradientBoostingClassifier:
-    columns = NUMERIC + CATEGORICAL
+    columns = NUMERIC + list(extra) + CATEGORICAL
     return HistGradientBoostingClassifier(
         categorical_features=[c in CATEGORICAL for c in columns],
         monotonic_cst=[1 if c in increasing else 0 for c in columns] if increasing else None,
@@ -154,27 +157,30 @@ def fit(
     seed: int,
     kinds: tuple[str, ...] = ("logistic", "boosting"),
     rounds: int = 3000,
+    extra: tuple[str, ...] = (),
 ) -> dict:
-    encoder = Encoder(train)
+    if extra and "logistic" in kinds:
+        raise ValueError("extra inputs are only supported for boosting")
+    encoder = Encoder(train, extra)
     y = train["held"].to_numpy()
 
     def make(kind: str):
         if kind == "logistic":
             return logistic()
         if kind == "long":
-            return boosting(seed, early_stopping=False, rounds=rounds)
-        return boosting(seed, CONSTRAINED[kind], rounds=rounds)
+            return boosting(seed, early_stopping=False, rounds=rounds, extra=extra)
+        return boosting(seed, CONSTRAINED[kind], rounds=rounds, extra=extra)
 
     models = {}
     for h in HORIZONS:
-        x = encoder.matrix(features(train, h))
+        x = encoder.matrix(features(train, h, extra))
         for kind in kinds:
             models[(kind, h)] = make(kind).fit(x, y)
-    return {"encoder": encoder, "models": models}
+    return {"encoder": encoder, "models": models, "extra": extra}
 
 
 def predict(fitted: dict, frame: pl.DataFrame, kind: str, h: int) -> np.ndarray:
-    x = fitted["encoder"].matrix(features(frame, h))
+    x = fitted["encoder"].matrix(features(frame, h, fitted.get("extra", ())))
     return fitted["models"][(kind, h)].predict_proba(x)[:, 1]
 
 
