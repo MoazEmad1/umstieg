@@ -1,6 +1,6 @@
 # 0016: Does knowing the last hour's forecast misses help?
 
-Status: predictions written 2026-12-11, before running anything.
+Status: done · predictions 2026-12-11, results 2026-12-12.
 
 ## Why
 
@@ -79,3 +79,41 @@ Written now so the result can't move it.
 A make target computes the feature for every row of the training and test days, fits both models on the same rows, and writes the Brier scores with intervals, the daily slopes, their spread and regression, and the reliability tables to `docs/experiments/0016/output.txt`, with the per-day tables in `docs/experiments/0016/days.csv`. Tests on small hand-made tables cover the window (only connections fully over at least 10 minutes before t and at most 70), that a row never counts itself, the share per mode, the reach into the previous day, and the counts.
 
 If a prediction is wrong, I write down why I think it was, and I don't change the thresholds.
+
+## Results
+
+Everything is in [0016/output.txt](0016/output.txt), with the per-day tables in [0016/days.csv](0016/days.csv), both written by `make recent` at commit 10c6387 in 63 minutes. The first run crashed: on 23 to 27 November and 30 November to 2 December, between 5 and 261 connections a day have no mode for A. My tests had no such rows. They now form their own group for the mode share, as they already did as a category in the model.
+
+The model without the feature used 171, 308 and 371 rounds, as before. The model with it used 158, 315 and 615.
+
+| minutes | without | with | difference | interval | days better |
+|---|---|---|---|---|---|
+| 5 | 0.051792 | 0.052097 | -0.000305 | -0.000473 to -0.000170 | 1 of 12 |
+| 10 | 0.057316 | 0.058123 | -0.000807 | -0.001103 to -0.000550 | 0 of 12 |
+| 20 | 0.065054 | 0.069106 | -0.004052 | -0.005415 to -0.002619 | 0 of 12 |
+
+**P1. Wrong.** The feature makes the model worse at 5 minutes by 0.000305, instead of better by 0.00003 to 0.0003. Only Monday 16 November gains, by 0.000035.
+
+**P2. Wrong.** The interval is entirely below zero. The feature clearly hurts, at every horizon, and the more the further ahead.
+
+**P3. Wrong.** The spread of the daily slopes at 5 minutes goes up, from 0.072 to 0.082.
+
+**P4. Wrong.** The regression of slope on miss share goes from -0.84 to -0.93. The model with the feature depends on the day's forecasts slightly more, not less.
+
+**P5. Wrong.** The largest reliability gap at 5 minutes is 2.0 points with the feature (the 0.4 group) and 0.7 without. At 20 minutes it's 10.4 points against 0.9: in the groups from 0 to 0.6 the model with the feature predicts 4 to 10 points too low.
+
+None right. I wrote that the feature could only make the gain smaller, not negative. That was wrong, and it's the main thing I missed.
+
+## Why I think it went wrong
+
+This is a guess I haven't tested. The feature changes from hour to hour, but within an hour it's almost the same for every row of a day. With seven training days, a combination of hour and miss share comes close to naming the day and hour, so the trees can learn how that particular hour on that particular day went, and that doesn't carry over to other days. Early stopping can't catch it, because its held-out rows come from the same seven days, where memorising the day still pays off. The jump from 371 to 615 rounds at 20 minutes fits that picture, and so does the harm growing with the horizon: at 20 minutes the forecast slack says least, so the model leans most on other inputs.
+
+What would test it: the reliability of the model with the feature on its own training days (if the guess is right, it looks fine there), and early stopping on held-out days instead of held-out rows. I haven't run either.
+
+## What it means
+
+By the rule I wrote before the run, P2 and P3 are both wrong, so the feature is dropped and the model stays as in 0015. The final evaluation will report the day-to-day calibration as a known weakness: on days and hours with worse forecasts than usual the model is too sure, on better ones too cautious, by a slope of about 0.93 to 1.13 at 5 minutes.
+
+The lesson I take is about validation more than about this feature. With seven training days, any input that varies by day and hour can be used to memorise them, and row-level early stopping won't notice. Before I add another input like that, early stopping should hold out whole days.
+
+The live horizon comes next.
