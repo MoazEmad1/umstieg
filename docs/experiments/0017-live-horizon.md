@@ -1,6 +1,6 @@
 # 0017: Predicting at a moment a rider could actually know
 
-Status: predictions written 2026-12-12, before building anything.
+Status: done · predictions and results 2026-12-12.
 
 ## Why
 
@@ -96,3 +96,49 @@ Written now so the result can't move it.
 The build adds the live moment and the forecasts at it for each horizon. A make target fits both models on the same training rows, scores all five on the twelve days and writes everything above to `docs/experiments/0017/output.txt`, with per-day tables in `docs/experiments/0017/days.csv`. Tests on small hand-made tables cover the live moment: before any realtime value it uses the planned arrival, it's always a snapshot time, the first qualifying snapshot counts even if the forecast later moves away, rows whose moment comes at or after the actual arrival are left out, and B's forecast is taken at the live moment.
 
 If a prediction is wrong, I write down why I think it was, and I don't change the thresholds.
+
+## Results
+
+Everything is in [0017/output.txt](0017/output.txt), with the per-day tables in [0017/days.csv](0017/days.csv), both written by `make live` at commit 4fad770 in 1 hour 58 minutes. The rebuild of 7 November to 2 December took 3 hours 25 minutes. The old columns came out identical to the previous files on 25 of the 26 days, rows and order included. 11 November gained one row: a bus planned at 17:04 on 10 November that the feed has arriving at 06:25 the next morning, with a connection on 10 November that wasn't in the database when 11 November was first built. 11 November isn't used here.
+
+The old model scored 0.051792, 0.057316 and 0.065054 on all rows, the same as 0016's model without the feature. Fitted on live rows, the model used 402, 569 and 1443 rounds instead of 171, 308 and 371, and its floors are -480, -420 and -300 seconds.
+
+The live moment came before A's actual arrival on all but 50,923 rows at 5 minutes (0.20%), 19,301 at 10 and 4,658 at 20. All scores below are on the rows that remain, about 25.1 million per horizon.
+
+| minutes | feed, old | feed, live | model, old | model, live | old model on live rows |
+|---|---|---|---|---|---|
+| 5 | 0.066005 | 0.073162 | 0.051083 | 0.056784 | 0.057247 |
+| 10 | 0.075083 | 0.082247 | 0.056973 | 0.062643 | 0.063328 |
+| 20 | 0.087313 | 0.094970 | 0.064972 | 0.071013 | 0.071697 |
+
+**P1. Right.** At 5 minutes, t' is later than t on 67.0% of rows and earlier on 33.0%. The median shift is 59 seconds later, the 10% quantile 115 seconds earlier and the 1% quantile 601 seconds earlier.
+
+**P2. Wrong.** The feed gets worse by 0.007156 at 5 minutes (interval 0.006265 to 0.007907), more than three times my bar, and it's worse on every one of the twelve days.
+
+**P3. Right, but not for my reason.** At 20 minutes the feed gets worse by 0.007657 and the model by 0.006040, both intervals above zero, and both a little more than at 5 minutes (0.007156 and 0.005701). But the difference to 5 minutes is small and the intervals overlap. And the mechanism I gave didn't happen: A's forecast comes from the feed on 78.5% of live rows at 20 minutes and 78.0% of old rows, not fewer. The change at 20 minutes is the same thing as at 5, described below.
+
+**P4. Right.** On the live moment the model beats the feed by 0.016377 at 5 minutes (0.013922 to 0.018432), 0.019605 at 10 (0.016613 to 0.022124) and 0.023957 at 20 (0.020297 to 0.027054). The feed is worse on every day at every horizon. The gain is slightly larger than on the old moment, where it was 0.0149, 0.0181 and 0.0223 on the same rows.
+
+**P5. Right.** On live rows at 5 minutes, the old model is worse than the live model by 0.000463 (0.000360 to 0.000557), and on every day. It's too optimistic in every reliability group, by up to 3.3 points (the 0.5 group). That fits what I expected: fitted on moments that had already seen part of A's delay, it trusts the forecast more than it should.
+
+**P6. Right.** The live model's largest gap at 5 minutes is 0.68 points (the 0.8 group). At 10 minutes it's 1.5 points and at 20 minutes 1.1. Per type of day it isn't as good: on Sundays the 0.1 to 0.3 groups held 1 to 4 points less often than predicted and the 0.5 to 0.7 groups 3 to 5 points more, and on Saturdays the 0.1 to 0.3 groups held 2 to 3 points less. That's the same day-to-day weakness as in 0014 to 0016.
+
+Five of six right, but P2 was the one that mattered most, and P3 was right for the wrong reason.
+
+## Why P2 was wrong
+
+After the run I split the feed's change by how far the live moment moved, in [0017/followup.py](0017/followup.py), with the output in [0017/followup.txt](0017/followup.txt). This wasn't planned before the run.
+
+At 5 minutes, the rows where the live moment is later (67%) get better, by 0.0012 in total. Fresher data helps a little, as I expected. The rows where it's earlier by less than 2 minutes (23%) barely change. Nearly all of the loss is on the 10% of rows where A arrived 2 minutes or more after the forecast at the live moment: they make up 42% of the missed connections and 0.0081 of the 0.0084 lost. Just the 1% where A was 10 minutes or more later than forecast cost 0.0040, more than half the total. There the feed is wrong on 178,506 rows on the live moment and on 78,727 on the old one.
+
+So I had the right three kinds of rows, but I weighed them by how many rows they had, and by a cost per minute averaged over all rows. The late rows are few, but the old moment moved with A's actual arrival, so on exactly those rows it came after a large part of the delay was already in the feed. That's the answer leaking into the question, and it pays most on the rows that decide the score.
+
+## What it means
+
+By the rules I wrote before the run:
+
+- The live moment is the definition from now on, in every later experiment, in the final evaluation and in the product.
+- The headline, on the live moment over the twelve test days: the model scores 0.0568, 0.0626 and 0.0710 at 5, 10 and 20 minutes against the feed's 0.0732, 0.0822 and 0.0950, and the model is clearly better at every horizon.
+- The model's live score at 5 minutes is worse than the old one by 0.0057, more than 0.002. So 0007 to 0016 each get a one-line note pointing here. Their comparisons stand, because both sides always used the same moment, but their absolute scores were too good by about this much.
+
+Walk time as an input comes next.
