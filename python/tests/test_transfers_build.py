@@ -265,3 +265,100 @@ def test_building_twice_gives_the_same_rows(db):
 
     key = ["a_trip_id", "from_stop_id", "b_trip_id", "to_stop_id"]
     assert first.sort(key).equals(second.sort(key))
+
+
+def add_snapshots(conn, first: str, last: str, skip: tuple[str, ...] = ()):
+    t, end = at(first), at(last)
+    while t <= end:
+        if t.strftime("%H:%M") not in skip:
+            conn.execute(
+                "INSERT INTO rt_snapshot (snapshot_id, source, fetched_at, trip_updates,"
+                " dead_letters) VALUES (%s, 'production', %s, 1, 0)",
+                (t.isoformat(), t),
+            )
+        t += timedelta(minutes=1)
+
+
+def a1_b1(df):
+    return df.filter((pl.col("a_trip_id") == "A1") & (pl.col("b_trip_id") == "B1")).row(
+        0, named=True
+    )
+
+
+def test_live_moment_is_the_first_snapshot_with_a_due_within_the_horizon(db):
+    seed(db)
+    add_snapshots(db, "09:00", "10:30")
+
+    row = a1_b1(build_day(db, DAY)[0])
+
+    assert row["live_at_5"] == at("09:57")
+    assert row["a_fc_live_5"] == at("10:02")
+    assert row["live_lead_5"] == 300
+    assert row["live_ok_5"] is True
+    assert row["live_at_10"] == at("09:50")
+    assert row["a_fc_live_10"] == at("10:00")
+    assert row["live_lead_10"] == 720
+    assert row["live_at_20"] == at("09:40")
+    assert row["a_from_feed_live_20"] is True
+
+
+def test_b_forecast_is_taken_at_the_live_moment(db):
+    seed(db)
+    add_snapshots(db, "09:00", "10:30")
+
+    row = a1_b1(build_day(db, DAY)[0])
+
+    assert row["b_fc_live_5"] == at("10:03")
+    assert row["b_from_feed_live_5"] is False
+    assert row["forecast_gap_live_5"] == 60
+    assert row["forecast_gap_live_10"] == 180
+
+
+def test_live_moment_uses_the_planned_arrival_before_any_realtime_value(db):
+    seed(db)
+    db.execute("DELETE FROM rt_stop_time_change WHERE trip_id = 'A1'")
+    add_snapshots(db, "09:00", "10:30")
+
+    row = a1_b1(build_day(db, DAY)[0])
+
+    assert row["live_at_5"] == at("09:55")
+    assert row["a_from_feed_live_5"] is False
+    assert row["a_fc_live_5"] == at("10:00")
+    assert row["live_lead_5"] == 420
+
+
+def test_the_first_qualifying_snapshot_counts_even_if_the_forecast_moves_away(db):
+    seed(db)
+    add_change(db, "A1", X, at("09:54"), arrival=at("09:58"))
+    add_snapshots(db, "09:00", "10:30")
+
+    row = a1_b1(build_day(db, DAY)[0])
+
+    assert row["live_at_5"] == at("09:54")
+    assert row["a_fc_live_5"] == at("09:58")
+
+
+def test_live_moment_is_always_a_snapshot_time(db):
+    seed(db)
+    add_snapshots(db, "09:00", "10:30", skip=("09:57", "09:58"))
+
+    row = a1_b1(build_day(db, DAY)[0])
+
+    assert row["live_at_5"] == at("09:59")
+    assert row["b_fc_live_5"] == at("10:03", 30)
+    assert row["b_from_feed_live_5"] is True
+    assert row["live_ok_5"] is True
+
+
+def test_rows_whose_live_moment_is_not_before_the_arrival_are_marked(db):
+    seed(db)
+    gap = tuple(
+        f"{h:02d}:{m:02d}" for h, m in [(9, 56 + i) for i in range(4)] + [(10, i) for i in range(5)]
+    )
+    add_snapshots(db, "09:00", "10:30", skip=gap)
+
+    row = a1_b1(build_day(db, DAY)[0])
+
+    assert row["live_at_5"] == at("10:05")
+    assert row["live_ok_5"] is False
+    assert row["live_ok_10"] is True

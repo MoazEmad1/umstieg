@@ -79,6 +79,21 @@ def add_derived(df: pl.DataFrame) -> pl.DataFrame:
             .with_columns(forecast_gap=seconds(b_fc, a_fc))
             .rename({"forecast_gap": f"forecast_gap_{h}"})
         )
+        a_live, b_live, at = f"a_fc_live_{h}", f"b_fc_live_{h}", f"live_at_{h}"
+        out = (
+            out.with_columns(pl.col(a_live, b_live, at).cast(out.schema["a_arr"]))
+            .with_columns(
+                (pl.col(at).is_not_null() & (pl.col(at) < pl.col("a_arr"))).alias(f"live_ok_{h}"),
+                pl.col(a_live).is_not_null().alias(f"a_from_feed_live_{h}"),
+                pl.col(b_live).is_not_null().alias(f"b_from_feed_live_{h}"),
+                pl.col(a_live).fill_null(pl.col("a_arr_plan")),
+                pl.col(b_live).fill_null(pl.col("b_dep_plan")),
+            )
+            .with_columns(
+                seconds(b_live, a_live).alias(f"forecast_gap_live_{h}"),
+                seconds("a_arr", at).alias(f"live_lead_{h}"),
+            )
+        )
     return out
 
 

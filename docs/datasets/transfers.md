@@ -30,6 +30,7 @@ Cancelled trips and stops that are `SKIPPED` or `NO_DATA` are left out of the fi
 - Plan: planned arrival, planned departure, planned gap, `min_transfer_time`, whether it came from `transfers.txt`, and the slack (planned gap minus walk time).
 - Forecast at 5, 10 and 20 minutes before A's actual arrival: the newest arrival forecast for A and departure forecast for B at that moment, the forecast gap, and whether each one came from the feed or fell back to the timetable. This is the first baseline: hold if the forecast gap is at least the walk time.
 - Calendar: hour, day of week, and whether it's a public holiday in Berlin.
+- Forecast at the live moment, added for [0017](../experiments/0017-live-horizon.md): for each horizon, the first snapshot at which A's newest forecast says it arrives within that many minutes, and the forecasts for A and B at that snapshot. Rows where that snapshot isn't before A's actual arrival are marked.
 - Label: actual gap and held.
 
 Historical reliability of a pair (how often A to B held on earlier days) is the second baseline. It's computed from earlier rows of this dataset, never from the same day.
