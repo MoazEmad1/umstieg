@@ -81,6 +81,21 @@ def test_mode_share_uses_only_the_same_mode(tmp_path):
     assert out["recent_mode_n_5"].to_list() == [1, 2]
 
 
+def test_rows_without_a_mode_form_their_own_group(tmp_path):
+    past_rows(
+        [
+            (at(-30), at(-28), 300, 100, None),
+            (at(-30), at(-28), 300, 300, "Tram"),
+        ]
+    ).write_parquet(tmp_path / "2026-11-20.parquet")
+
+    query = pl.DataFrame({"a_arr": [at(5), at(5)], "a_mode": [None, "Tram"]})
+    out = recent(query, events(tmp_path, date(2026, 11, 20)))
+
+    assert out["recent_mode_5"].to_list() == pytest.approx([1.0, 0.0])
+    assert out["recent_mode_n_5"].to_list() == [1, 1]
+
+
 def test_window_reaches_into_the_previous_day(tmp_path):
     midnight = datetime(2026, 11, 20, 0, 0, tzinfo=UTC)
     past_rows(

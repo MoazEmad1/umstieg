@@ -47,10 +47,10 @@ def window(over: np.ndarray, miss: np.ndarray, t: np.ndarray) -> tuple[np.ndarra
 
 def recent(frame: pl.DataFrame, past: pl.DataFrame) -> pl.DataFrame:
     arrival = frame.select(seconds("a_arr")).to_series().to_numpy()
-    modes = frame["a_mode"].to_numpy()
+    modes = frame["a_mode"].fill_null("").to_numpy()
     over = past["over"].to_numpy()
     miss = past["miss"].to_numpy().astype(np.int64)
-    past_modes = past["a_mode"].to_numpy()
+    past_modes = past["a_mode"].fill_null("").to_numpy()
     columns = {}
     for h in HORIZONS:
         t = arrival - h * 60
