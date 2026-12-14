@@ -1,6 +1,6 @@
 # 0020: What the model is worth when you act on it
 
-Status: predictions written 2026-12-14, before writing any code.
+Status: predictions written 2026-12-14, before writing any code. Results added 2026-12-14.
 
 ## Why
 
@@ -86,3 +86,50 @@ Written now so the result can't move it.
 A make target fits the walk model, picks the feed's buffer on the training days, scores everything on the test days, and writes it to `docs/experiments/0020/output.txt`, with per-day tables in `docs/experiments/0020/days.csv`. Tests on small hand-made tables cover the cost, the buffer search, the matched cut-off, and the minutes of warning, including rows that are never warned. The code check runs on a training day, not a test day.
 
 If a prediction is wrong, I write down why I think it was, and I don't change the thresholds.
+
+## Results
+
+Everything is in [0020/output.txt](0020/output.txt), with the per-day tables in [0020/days.csv](0020/days.csv), both written by `make decision` at commit 9d8bf40. It took 1 hour 4 minutes.
+
+The code check ran on 18 November, a training day, with a smaller model. It showed me in-sample numbers before the run: the buffers for all rows, that the model at k = 3 took back about a fifth of its warnings against a tenth for the feed, and that at the feed's share of warnings the model caught 0.3 to 0.5 points more misses. Nothing from the test days. The buffers chosen on all seven training days came out the same as on 18 November alone.
+
+The buffers, in seconds at 5, 10 and 20 minutes, are −15/−45/−45 at k = 1, 45/45/60 at k = 3 and 105/120/180 at k = 9. On rail at k = 3 the best buffer is 0 at every horizon, so there the buffered feed is the raw feed.
+
+Cost per 1,000 connections on all rows:
+
+| k | minutes | feed | buffered | model | model vs buffered |
+|---|---|---|---|---|---|
+| 1 | 5 | 73.2 | 73.1 | 72.1 | 1.3% lower |
+| 3 | 5 | 192.8 | 188.3 | 171.6 | 8.9% lower |
+| 3 | 20 | 267.1 | 242.0 | 218.8 | 9.6% lower |
+| 9 | 5 | 551.5 | 368.2 | 326.1 | 11.4% lower |
+| 9 | 20 | 783.4 | 465.1 | 400.0 | 14.0% lower |
+
+**P1. Right.** At k = 1 the model costs less than the raw feed at all three horizons, with every interval above zero: 1.4% less at 5 minutes, 1.7% at 10 and 2.1% at 20. That's far below the 22% Brier gain, as I expected: at 0.5 the model and the feed warn on almost the same rows. It isn't lower on every day, only on 11, 10 and 9 of the 12.
+
+**P2. Right.** At k = 3 and 9 the model costs less than the buffered feed at all three horizons, with all six intervals above zero and on all 12 days. At k = 3 the gain is 8.7% to 9.6%, at k = 9 11% to 14%.
+
+How it wins at k = 3 isn't what I described. I thought the model would catch misses that the buffered feed calls safe. At 5 minutes it does the opposite: it warns on fewer connections (12.1% against 14.9%), catches slightly fewer misses (63.5% against 66.1%), and makes up for it with a third fewer needless warnings (50 per 1,000 against 76). The buffer has to move every row by the same amount, so to catch the close calls it also warns on many safe ones. Only at 20 minutes does the model both catch more misses (55.5% against 49.8%) and warn less needlessly.
+
+**P3. Right.** At 5 minutes the model's gain over the buffered feed is 1.3% at k = 1, 8.9% at k = 3 and 11.4% at k = 9.
+
+**P4. Right.** At the raw feed's share of warnings the model catches 0.46 points more misses at 5 minutes (0.25 to 0.67), 0.62 at 10 and 0.75 at 20, all intervals above zero. It's larger at 20 than at 5, but much smaller than I pictured: at a warning share of 3% to 6% both are warning only on the connections that are nearly sure to fail, and they agree on most of them. On rail the difference is larger, 2.2 to 3.2 points.
+
+**P5. Wrong.** At the same share of rows warned at some moment, the model gives 0.45 minutes more warning per missed connection (0.37 to 0.51), against my range of 0.5 to 3. It's more on every day, but below the range. The feed gives 7.25 minutes and the model 7.70. My estimate came from the model catching about 5% more misses at the 20-minute moment, and at the feed's warning share it catches less than 1% more, for the reason under P4. On rail the difference is 1.77 minutes (1.56 to 1.99), from 5.25 to 7.02. So the prediction was wrong for all rows and would have been right on rail. I didn't measure the minutes at k = 3, where the model warns more often and the gap is probably larger, but that's a guess.
+
+**P6. Right.** On rail at 180 seconds, k = 3 and 5 minutes, the model costs 100.5 per 1,000 against 114.9 for the buffered feed, 12.5% less (interval 11.7 to 17.2 lower), on all 12 days. At 10 and 20 minutes the gain is 15% and 16%. The model warns on more rail connections than the feed (6.4% against 3.7%), which fits the pessimism in the middle from 0019, and still costs less because it catches 60% of misses against 43%.
+
+**Warnings taken back.** Of the connections the model warns at k = 3 at the 20-minute moment, 20.6% aren't warned at the 10-minute one, and 15.4% of those warned at 10 aren't warned at 5. For the buffered feed it's 9.2% and 6.3%, for the raw feed 11.7% and 7.1%. On rail the model is at 19.1% and 15.7%. The model changes its mind about twice as often as the feed.
+
+Five of six right, at confidences from 50% to 80%, where I'd expect about three and a half.
+
+## What it means
+
+By the rules I wrote before the run:
+
+- The model beats the buffered feed at k = 3, so the alert engine in Phase 3 starts from a cut-off of 0.75, and the rider can change it. The README states the k = 3 cost next to the Brier scores.
+- P6 is right, so rail uses the model too, with the calibration weak spot from 0019 still named.
+- The first number for "hold for several polls" is that a fifth of the model's warnings at 20 minutes are gone 10 minutes later, twice the feed's rate. A rider who gets a warning and then an all-clear has had a needless warning that this cost doesn't count, so holding is likely needed. How many polls is a Phase 3 measurement.
+- Next is the final evaluation on the locked weeks.
+
+The Brier gain of 22% shrinks to about 9% to 14% once the model has to make a yes or no at a cost ratio of 3 to 9, and to almost nothing at 1. Most of the gain comes from fewer needless warnings, not from catching misses the feed can't see. A cost ratio of 3 is my assumption, not something I measured, which is why all three are in the tables.
