@@ -1,6 +1,6 @@
 # 0018: Walk time as the rider's own input
 
-Status: predictions written 2026-12-13, before writing any code.
+Status: done · predictions 2026-12-13, results 2026-12-14.
 
 ## Why
 
@@ -82,3 +82,46 @@ Written now so the result can't move it.
 A make target fits the walk model, the fixed model and the three per-w models on the same training rows, scores them on the twelve days at each w and writes everything above to `docs/experiments/0018/output.txt`, with per-day tables in `docs/experiments/0018/days.csv`. Tests on small hand-made tables cover the label and slacks for a given w, the draw of w per training row, and that the walk model at the listed walk time sees the same inputs as the fixed model.
 
 If a prediction is wrong, I write down why I think it was, and I don't change the thresholds.
+
+## Results
+
+Everything is in [0018/output.txt](0018/output.txt), with the per-day tables in [0018/days.csv](0018/days.csv), both written by `make walk` at commit 9b76a91. It took 26 hours 24 minutes on the clock, but the laptop was asleep for part of that, so the real compute time was shorter. I didn't plan the run time well: a trial on one day with small models suggested about 6 hours.
+
+**A mistake before the run.** To check the code I ran it on one day with models trained on 200,000 rows, and the day I picked was 25 November, a test day. In 0017 I used a training day for this. That trial showed me, for that one day, the feed's score at 5 minutes at 120, 180 and 300 seconds (0.058, 0.083 and 0.120), that the walk model was close to the per-w models, and that the fixed model was worse at 300. The predictions were already committed (6b3ab21) and I didn't change them, but the results below aren't as blind as they should be. It's one day of twelve with small models, so I don't think it would have moved much, but it's my mistake and it's why I say so here.
+
+On the test days, the share of rows with a planned gap below w is 0.11% at 120 seconds, 3.1% at 180 and 24.2% at 300, close to the training days. The share held is 91.2%, 87.0% and 71.6%.
+
+| w | feed | fixed | walk | per-w |
+|---|---|---|---|---|
+| listed | 0.073162 | 0.056784 | 0.056937 | |
+| 120 | 0.057000 | 0.046073 | 0.045988 | 0.045904 |
+| 180 | 0.079860 | 0.061673 | 0.061637 | 0.061522 |
+| 300 | 0.114461 | 0.092156 | 0.086722 | 0.086702 |
+
+That's at 5 minutes. The scores at 10 and 20 minutes, and on the rows with a planned gap below w, are in the output.
+
+**P1. Right.** The walk model beats the feed at all three w and all three horizons, with every interval above zero and on every day. At 5 minutes the gain is 0.0110 at 120 seconds, 0.0182 at 180 and 0.0277 at 300, which is 19%, 23% and 24% of the feed's score, against 22% at the listed walk time. Per day it ranges from 12% to 27%. The lead is larger at longer walks, not smaller.
+
+**P2. Right.** The feed scores 0.0570 at 120 seconds and 0.1145 at 300. My estimates were 0.048 and 0.124, so the share of rows near w explains most of the difference between walk times but not all of it: the feed is worse than that at 120 and better at 300.
+
+**P3. Right.** At 300 seconds the fixed model is worse by 0.005434 (0.004936 to 0.006053), and it predicts too high in every group, by up to 15.6 points in the 0.5 group. 24% of rows have a negative planned slack, and those rows alone account for 0.0045 of the 0.0054, which fits the reason I gave: the tree treats a negative slack like zero.
+
+**P4. Right.** At 120 seconds the fixed model is worse by 0.000085 (0.000037 to 0.000129), on 10 of 12 days. It's too low in every group from 0.1 to 0.8, by up to 2.6 points. At 180 it goes the other way and is too high by up to 2.4. My guess, not tested: the fixed model learned the walk time as a sign of the kind of station, because 180 meant an unlisted U-Bahn or S-Bahn pair and 120 mostly a listed tram or bus pair. Change the number and it thinks it's at a different kind of station.
+
+**P5. Right.** At 5 minutes the walk model is worse than the per-w model by 0.000084 at 120 seconds, 0.000115 at 180 and 0.000020 at 300, and worse than the fixed model at the listed walk time by 0.000153. All are under 0.0005, but only the one at 300 is not clearly different from zero. So sharing one model across w costs something, 1% or less of its lead over the feed. At 10 and 20 minutes the differences to the per-w models are 0.00006 or less, and at 20 minutes none is clearly different from zero.
+
+**P6. Right.** The walk model's largest gap at 5 minutes is 1.7 points at 120 seconds, 1.2 at 180 and 1.0 at 300. At 120 and 180 it's in the 0.3 and 0.4 groups, slightly too high, like the middle bias before 0011 but smaller. The per-w models stay under 0.9 points at 5 minutes.
+
+Six of six right, at confidences from 45% to 90%, where I'd expect about four. My guesses were too careful, or the questions too easy.
+
+## What it means
+
+By the rules I wrote before the run:
+
+- The model's lead doesn't depend on my 180-second guess. At 120, 180 and 300 seconds it beats the feed by 19% to 24% at 5 minutes, and by more Brier points at 10 and 20 minutes.
+- P5 and P6 both hold, so the walk model is the model from now on. The product asks the rider for their walk time and uses the listed one, or 180 seconds, if they don't say. The price is about 0.0001 in Brier score against a model trained for one w.
+- The fixed model isn't used for another w. At 300 seconds it would have been 15 points too optimistic in the middle groups.
+
+Two things this doesn't cover. The history inputs still come from the listed walk time, not w, so at 300 seconds they describe how often a 120- or 180-second transfer held. And a rider with a long walk would usually be shown a later B by a planner set to their speed. The 24% of rows at 300 seconds with a planned gap below w are connections that planner wouldn't offer.
+
+Next is the headline on the rail subset and per mode pair.
