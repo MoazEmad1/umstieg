@@ -9,16 +9,57 @@ flowchart LR
     RT[VBB GTFS-RT feed] --> C[collector] --> A[(raw snapshot archive)]
     A --> R[rt-publisher] --> K[(Kafka)] --> S[rt-sink] --> P[(Postgres)] --> G[Grafana]
     GTFS[VBB GTFS timetable] --> L[gtfs-loader] --> P
+    P --> T[transfer dataset] --> M[model]
 ```
 
 **Status**
 - Phase 1 (data in): done. The collector has saved both VBB feeds since 1 November 2026, and any day can be replayed through Kafka into Postgres and Grafana.
-- First result ([0006](docs/experiments/0006-forecast-quality.md)): 5 minutes ahead, the feed is off by 48 seconds on average, the timetable by 87. But 10% of departures leave a minute or more before the feed said.
-- Phases 2–4 (prediction, product, extras): not started.
+- Phase 2 (prediction): the model beats the feed's own forecast at every horizon, and its probabilities are within 2 points of how often connections held. A final test on two weeks I haven't looked at (8 to 21 December) is still to come.
+- Phases 3 and 4 (product, extras): not started.
+
+## What the model does
+
+For a connection from trip A to trip B, the model gives the probability that B leaves at least the rider's walk time after A arrives. It predicts at the first moment, 5, 10 or 20 minutes before A arrives, at which the feed itself puts A that close. The baseline is the feed's own answer at that moment: yes if its forecast leaves enough time, no if not.
+
+On twelve test days ([0018](docs/experiments/0018-walk-time.md), at the listed walk time), lower is better:
+
+- 5 minutes before: Brier score 0.0569 for the model, 0.0732 for the feed
+- 10 minutes before: 0.0628 against 0.0822
+- 20 minutes before: 0.0711 against 0.0950
+
+The model is better on every test day at every horizon. Over all rows its probabilities are within 2 points of how often connections held, for example 85.7% predicted against 84.8% held in the 0.8 group. In [0017](docs/experiments/0017-live-horizon.md), on Saturdays and Sundays some groups were up to 5 points out. The lead holds whatever walk time the rider needs: at 120, 180 and 300 seconds the model is 19% to 24% better than the feed at 5 minutes ([0018](docs/experiments/0018-walk-time.md)).
+
+Two limits to keep in mind. A connection "held" if B's last reported departure was at least the walk time after A's last reported arrival. Those times come from the feed too, and in [0002](docs/experiments/0002-settled-stops.md) 15% of them still moved by 2 minutes or more after the train left, so the label is the feed's final word, not an independent measurement. And a row is a possible transfer, not a rider: a stop with six bus lines gives many more rows than an S-Bahn platform, so bus to bus is 39% of rows. [0019](docs/experiments/0019-rail-and-mode-pairs.md) reports S-Bahn and U-Bahn on their own.
+
+## How I work
+
+Every experiment states its predictions, with a confidence, and is committed before any result exists. Results go in as they came out, with why the wrong ones were wrong. So far 63 of 100 tested predictions were right. When a later experiment showed that an earlier one measured something unrealistic, I added a note to the earlier one instead of rewriting it. The final test weeks were [locked](docs/final-test.md) before they were collected.
+
+| | Question | Right | What changed |
+|---|---|---|---|
+| [0001](docs/experiments/0001-first-full-day.md) | What does a full day of the feed look like? | 4 of 8 | Passed stops stay in the feed; 8% of polls stale |
+| [0002](docs/experiments/0002-settled-stops.md) | Do passed stops still move? | 2 of 4 | 15% move by 2 minutes or more |
+| [0003](docs/experiments/0003-realtime-matches-timetable.md) | Do realtime trips match the timetable? | 2 of 4 | Only 79% of trip ids are in the timetable |
+| [0004](docs/experiments/0004-replay-a-day.md) | Can a day be replayed into Kafka? | 3 of 4 | 4 minutes a day, zstd by default |
+| [0005](docs/experiments/0005-sink-a-day.md) | Can a day be written into Postgres? | 3 of 6 | 1.5 GB a day, replay twice adds nothing |
+| [0006](docs/experiments/0006-forecast-quality.md) | How good are the feed's forecasts? | 2 of 6 | 10% of departures leave a minute early |
+| [0007](docs/experiments/0007-transfer-baselines.md) | How good are simple baselines? | 4 of 7 | The feed's forecast is the bar |
+| [0008](docs/experiments/0008-transfer-model.md) | Can a model beat the feed? | 5 of 6 | Yes, but too pessimistic in the middle |
+| [0009](docs/experiments/0009-calibration.md) | Does a calibration step fix that? | 4 of 5 | Barely; look for the cause |
+| [0010](docs/experiments/0010-unseen-days.md) | Is it pessimistic only on new days? | 2 of 5 | No, on training days too |
+| [0011](docs/experiments/0011-fitting-bias.md) | What causes it? | 3 of 5 | The monotonic constraints |
+| [0012](docs/experiments/0012-constraints.md) | Which constraint, and what instead? | 4 of 5 | Free model with a repair step |
+| [0013](docs/experiments/0013-uncertainty.md) | How sure are the numbers? | 8 of 8 | Intervals from resampling days |
+| [0014](docs/experiments/0014-weekend.md) | Weekend, or day to day? | 2 of 4 | Day to day; report by day type |
+| [0015](docs/experiments/0015-sharpness.md) | Too cautious when the feed is good? | 4 of 6 | Yes, tied to the day's forecasts |
+| [0016](docs/experiments/0016-recent-misses.md) | Does the last hour's miss rate help? | 0 of 5 | No, dropped |
+| [0017](docs/experiments/0017-live-horizon.md) | Predicting at a moment a rider can know | 5 of 6 | The old moment leaked; new definition |
+| [0018](docs/experiments/0018-walk-time.md) | Walk time as the rider's input | 6 of 6 | One model for any walk time |
+| [0019](docs/experiments/0019-rail-and-mode-pairs.md) | S-Bahn and U-Bahn, and every mode pair | running | |
 
 ## Run it
 
-Needs Docker and Java 21.
+Needs Docker, Java 21 and uv.
 
 ```bash
 make up     # starts Kafka, Postgres and Grafana on localhost:3000
@@ -32,12 +73,23 @@ make e2e    # replays two small snapshots and checks the rows in Postgres
 make down
 ```
 
+Phase 2 runs in Python ([ADR 0016](docs/decisions/0016-python-with-uv.md)). With the days replayed into Postgres:
+
+```bash
+make transfers DAYS=2026-11-25  # builds the transfer rows for a day
+make py-test                    # lint and tests
+make walk                       # reruns 0018 (about 15 hours) into docs/experiments/0018/
+```
+
+Each experiment has its own make target, named in its "How I'll check" section.
+
 The collector side (`make collector`, `pack`, `upload`) runs on a small VM that only collects. [ADR 0003](docs/decisions/0003-raw-snapshot-collector-first.md) explains why. `make analyse ARCHIVE=...` reads a downloaded archive directly, without Kafka, as in 0001 and 0002.
 
 ## Docs
 
 - [Data sources](docs/data-sources.md): what VBB publishes, limits, licence, reliability
 - [Decisions](docs/decisions/README.md)
-- Experiments, each with predictions written before the results: [0001](docs/experiments/0001-first-full-day.md) a full day of the feed, [0002](docs/experiments/0002-settled-stops.md) how far passed stops still move, [0003](docs/experiments/0003-realtime-matches-timetable.md) matching realtime to the timetable, [0004](docs/experiments/0004-replay-a-day.md) replaying a day, [0005](docs/experiments/0005-sink-a-day.md) writing a day into Postgres, [0006](docs/experiments/0006-forecast-quality.md) forecast quality
+- [Transfer dataset](docs/datasets/transfers.md): what a row is, the label, what goes in
+- [Final test](docs/final-test.md): the two locked weeks and the rules for them
 
 Data: VBB Verkehrsverbund Berlin-Brandenburg GmbH, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
