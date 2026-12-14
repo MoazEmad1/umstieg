@@ -29,13 +29,15 @@ On twelve test days ([0018](docs/experiments/0018-walk-time.md), at the listed w
 
 On S-Bahn and U-Bahn connections alone ([0019](docs/experiments/0019-rail-and-mode-pairs.md), at the listed 180 seconds), it's 0.0336 against 0.0456 at 5 minutes, a gain of 26%.
 
+As a warning, the gain is smaller. Say a missed connection without a warning costs 3 and a needless warning costs 1, so the model warns below 0.75. Against the feed with the best safety margin for that cost, chosen on the training days, the model's cost is 9% to 10% lower at every horizon and on every test day, mostly because it gives a third fewer needless warnings ([0020](docs/experiments/0020-decision-value.md)). At a cost of 1, warning below 0.5, it's only 1% to 2% better than the feed. The cost ratio is my assumption, so 0020 reports 1, 3 and 9.
+
 The model is better on every test day at every horizon. Over all rows its probabilities are within 2 points of how often connections held, for example 85.7% predicted against 84.8% held in the 0.8 group. In [0017](docs/experiments/0017-live-horizon.md), on Saturdays and Sundays some groups were up to 5 points out. The lead holds whatever walk time the rider needs: at 120, 180 and 300 seconds the model is 19% to 24% better than the feed at 5 minutes ([0018](docs/experiments/0018-walk-time.md)).
 
 Two limits to keep in mind. A connection "held" if B's last reported departure was at least the walk time after A's last reported arrival. Those times come from the feed too, and in [0002](docs/experiments/0002-settled-stops.md) 15% of them still moved by 2 minutes or more after the train left, so the label is the feed's final word, not an independent measurement. And a row is a possible transfer, not a rider: a stop with six bus lines gives many more rows than an S-Bahn platform, so bus to bus is 39% of rows. So I report S-Bahn and U-Bahn on their own next to all rows. The model beats the feed in every pair of modes, but on S-Bahn and U-Bahn its probabilities between 0.4 and 0.8 are 1 to 4 points too low, which is a weak spot I haven't fixed.
 
 ## How I work
 
-Every experiment states its predictions, with a confidence, and is committed before any result exists. Results go in as they came out, with why the wrong ones were wrong. So far 68 of 106 tested predictions were right. When a later experiment showed that an earlier one measured something unrealistic, I added a note to the earlier one instead of rewriting it. The final test weeks were [locked](docs/final-test.md) before they were collected.
+Every experiment states its predictions, with a confidence, and is committed before any result exists. Results go in as they came out, with why the wrong ones were wrong. So far 73 of 112 tested predictions were right. When a later experiment showed that an earlier one measured something unrealistic, I added a note to the earlier one instead of rewriting it. The final test weeks were [locked](docs/final-test.md) before they were collected.
 
 | | Question | Right | What changed |
 |---|---|---|---|
@@ -58,6 +60,7 @@ Every experiment states its predictions, with a confidence, and is committed bef
 | [0017](docs/experiments/0017-live-horizon.md) | Predicting at a moment a rider can know | 5 of 6 | The old moment leaked; new definition |
 | [0018](docs/experiments/0018-walk-time.md) | Walk time as the rider's input | 6 of 6 | One model for any walk time |
 | [0019](docs/experiments/0019-rail-and-mode-pairs.md) | S-Bahn and U-Bahn, and every mode pair | 5 of 6 | Better in every pair; rail calibration is a weak spot |
+| [0020](docs/experiments/0020-decision-value.md) | What is the model worth as a warning? | 5 of 6 | 9% to 10% lower cost when a miss costs 3; warn below 0.75 |
 
 ## Run it
 
