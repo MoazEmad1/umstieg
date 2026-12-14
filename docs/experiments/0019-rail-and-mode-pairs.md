@@ -1,6 +1,6 @@
 # 0019: S-Bahn and U-Bahn, and every pair of modes
 
-Status: predictions written 2026-12-14, before writing any code.
+Status: predictions written 2026-12-14, before writing any code. Results added 2026-12-14.
 
 ## Why
 
@@ -84,3 +84,50 @@ Written now so the result can't move it.
 A make target fits the three models, scores them and the feed, and writes everything above to `docs/experiments/0019/output.txt`, with per-day tables in `docs/experiments/0019/days.csv`. Tests on small hand-made tables cover the rail filter, the small rail model's rows being exactly the rail rows of the walk model's sample, and the per-pair grouping. The code check runs on a training day, not a test day.
 
 If a prediction is wrong, I write down why I think it was, and I don't change the thresholds.
+
+## Results
+
+Everything is in [0019/output.txt](0019/output.txt), with the per-day tables in [0019/days.csv](0019/days.csv), both written by `make modes` at commit bf32df5. It took 2 hours 12 minutes. The code check before it ran on 18 November, a training day, so this time I saw nothing from the test days before the run.
+
+The walk model got 3,991,887 training rows, as in 0018. The rail model got 2,105,208 and the small rail model 542,607. On the test days, rail is 14.1% of rows at 5 minutes, and S-Bahn to S-Bahn alone is 8.3%. Bus to bus is 38%.
+
+At 5 minutes on the rail subset:
+
+| w | feed | walk | rail | small rail |
+|---|---|---|---|---|
+| 120 | 0.022447 | 0.018928 | 0.018714 | 0.018781 |
+| 180 | 0.045647 | 0.033636 | 0.033475 | 0.033568 |
+| 300 | 0.079380 | 0.058622 | 0.058694 | 0.058661 |
+
+For rail the listed walk time is always 180 seconds, so the middle row is also the rail number at the listed walk time.
+
+**P1. Right.** The walk model beats the feed on rail at all three w and all three horizons, with every interval above zero and on every day. At 5 minutes the gain is 0.0035 at 120 seconds, 0.0120 at 180 and 0.0208 at 300.
+
+**P2. Right.** At 180 seconds and 5 minutes the gain is 26.3% of the feed's score, against 22% over all rows. Per day it ranges from 23% to 30%. At 300 seconds it's 26% too, but at 120 only 16% (11% to 20% per day). With a short walk few rail connections are close, so there's less for either side to get wrong.
+
+**P3. Right.** At 180 seconds and 5 minutes the rail model beats the walk model by 0.000161 (0.000073 to 0.000249). At 10 and 20 minutes the difference shrinks to 0.00007 and 0.00001, and neither is clearly different from zero. At 300 seconds the walk model is slightly better at every horizon, though not clearly.
+
+**P4. Right.** The small rail model is 0.000068 better than the walk model (0.000000 to 0.000136). At 20 minutes it's worse by 0.000137, with the interval below zero. So a model just for rail, with the same rail rows, doesn't help, and the rail model's small edge comes from having more rail rows: it beats the small rail model by 0.000093 (0.000041 to 0.000141). That fits what I expected from 0009.
+
+**P5. Right.** At the listed walk time the walk model has a lower Brier score than the feed in all 25 mode pairs with at least 10,000 test rows, at 5, 10 and 20 minutes, with every interval above zero. Only U-Bahn to regional at 10 and 20 minutes has a single day where the feed was better. The gains for the four rail pairs at 5 minutes are 31.5% for S-Bahn to S-Bahn, 28.5% for S-Bahn to U-Bahn, 16.1% for U-Bahn to S-Bahn and 13.0% for U-Bahn to U-Bahn, close to what I saw on the old moment in 0008 (34%, 27%, 17%, 12%). The smallest gains are still from the U-Bahn, where the feed is best: 13% to 18% at 5 minutes. Bus to bus is 22%.
+
+**P6. Wrong.** On rail at 180 seconds and 5 minutes, the walk model's largest gap is 3.9 points, in the 0.5 group: it says 55.6% and 59.5% held. The groups from 0.4 to 0.8 all hold more than predicted, by 1.1 to 3.9 points, and at 20 minutes the 0.4 group is off by 5.5. So on rail the model is too pessimistic in the middle, the same shape as the bias before 0011 but now only on rail. It's not a weekend effect: the 0.5 group is 4.1 points off on weekdays and 2.8 on the four weekend days. The rail model isn't better calibrated; its largest gap is 5.4 points, in the 0.4 group, even though its Brier score is slightly better.
+
+My guess for why, not tested: rail rows above 0.9 are 86% of the rail subset, so the middle groups on rail have few rows, and the trees fit that region mostly from bus and tram rows with similar inputs. Rail connections in the middle hold more often than bus connections with the same slack, maybe because S-Bahn and U-Bahn forecasts move less in the last minutes. The rail model has the rows but not the variety, and it isn't calibrated either, so this is a guess about the walk model only.
+
+Per pair, the largest gaps over groups with at least 1,000 rows go up to 10 points (U-Bahn to U-Bahn at 20 minutes), and most pairs have one group off by 2 to 6 points. With groups that small, some of that is noise, but it means the 2 points over all rows don't hold for each pair.
+
+Five of six right, at confidences from 50% to 90%, where I'd expect about four. The one I got wrong was the one I was least sure of.
+
+## What it means
+
+By the rules I wrote before the run:
+
+- The rail model beats the walk model by 0.000161 at 180 seconds and 5 minutes, below the 0.0003 I set. The product uses the walk model for everything.
+- The walk model beats the feed in every pair, with every interval above zero, so the product shows the model's probability for all of them.
+- P6 failed, so rail calibration goes on the list of weak spots next to the day-to-day one, and the final evaluation reports reliability on rail separately. On rail at 180 seconds the walk model is 1 to 4 points too pessimistic between 0.4 and 0.8.
+- The README reports rail next to all rows: at 5 minutes the walk model scores 0.0336 against the feed's 0.0456 on S-Bahn and U-Bahn connections, a gain of 26%.
+
+Two things carry over from 0018. The history inputs for rail come from my 180-second guess, whatever w the rider gives. And the label is still the feed's last word on A and B.
+
+Next is decision value: the cost of false comfort against false alarms, and how many minutes of warning the model gains over the feed.
