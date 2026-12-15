@@ -1,0 +1,99 @@
+# 0021: Final evaluation on the locked weeks
+
+Status: predictions written 2026-12-14, before writing any code and before loading any day from 3 December on.
+
+## Why
+
+Every model result so far comes from twelve test days, 14 to 17 November and 25 November to 2 December. I've looked at them in eight experiments and changed the model after several of them, so they aren't a clean test any more. On 7 December I [locked](../final-test.md) 8 to 21 December before they were collected. This experiment scores the model on those fourteen days, once.
+
+## What gets evaluated
+
+Exactly what the earlier experiments ended with, nothing retrained or tuned on newer days:
+
+- The walk model from 0018: the free boosted trees with the floored running max over forecast slack from 0012, at the live moment from 0017, with the rider's walk time as an input. Trained on 18 to 24 November, seed 0, the same 4 million rows as in 0018 to 0020.
+- The feed's own answer at the live moment as the baseline, and for decisions the buffered feed from 0020, with the buffers chosen on 18 to 24 November.
+- Warnings at a cost ratio of 3, so the model warns below 0.75, as decided in 0020.
+
+I thought about retraining on the newest days I'm allowed to use, 1 to 7 December. That would be closer to how a live product would work, but it's a change I've never tested, and the final test should check the thing I tested. Whether and how often to retrain is a Phase 3 question with its own test.
+
+## Something new in these weeks
+
+VBB changed its timetable on Sunday 13 December, in the middle of the locked weeks. From the news I read while writing this: the S-Bahn runs less often on two sections, tram 21 runs more often, and several regional lines change. So the first week runs on the old timetable and the second on the new one.
+
+That matters in three places:
+
+- History. A connection's history is keyed by A's route, the stops, B's route and B's last stop, over the seven days before. If route ids or last stops change on 13 December, connections in the second week start without history and fall back to the share for their modes and slack. The model has seen those fallbacks in training, but less often.
+- Modes and lines. They come from the static timetable by route id. A route that's only in the new timetable would get no mode. Between the 6 and 8 November timetables 1,271 of 1,275 route ids stayed the same, and on 1 and 2 December only about 200 rows a day had no mode, so this has been rare so far. Across a yearly change I don't know.
+- Stations and walk times. They come from the newest timetable loaded.
+
+So before building, I'll load the newest timetable zip VBB publishes for 13 December. It's the plan, published ahead, not a delay, forecast or label from the locked days. Modes and lines then come from the newest timetable that has the route, as they do now, and stations and listed walk times come from the new timetable for all days of this build. I'll report per day how many rows have no mode and how many arrivals find no connection.
+
+Berlin's school holidays start on 23 December, after the locked weeks, and there's no public holiday in them.
+
+## Data
+
+- Load the new timetable zip, then replay 3 to 22 December into Postgres. 22 December is only there so 21 December is complete; I don't score it.
+- Build 1 to 21 December from the evaluation commit into a separate folder, so the history for 8 December (1 to 7 December) and the test days all come from one build. 1 and 2 December are rebuilt because 2 December was built before 3 December was loaded. The files the earlier experiments used stay as they are.
+- Training rows are the existing files for 18 to 24 November, unchanged.
+- All 14 days count, gaps and all, as the lock says.
+
+## Measures
+
+All with the day bootstrap from 0013, 10,000 draws of the fourteen days.
+
+1. **Main result.** Brier score of the model and the feed at the listed walk time, at 5, 10 and 20 minutes, and the difference.
+2. Calibration over all rows, in tenths of predicted probability: predicted against held, at each horizon. Also by day type, and on the rail subset at 180 seconds.
+3. Brier at walk times of 120, 180 and 300 seconds.
+4. Rail (S-Bahn and U-Bahn on both sides) at 180 seconds: Brier for model and feed.
+5. Cost per 1,000 connections at a cost ratio of 3 for the model, the buffered feed and the raw feed, at all rows and rail, and the share of warnings taken back at the next moment.
+6. The timetable change: the model's gain at 5 minutes on weekdays before (8 to 11 December) and after (14 to 18 and 21 December), and per day the share of rows at each history level, the rows with no mode, and arrivals with no connection.
+7. Rows per day and per hour against the same weekday in November, to show gaps in the feed.
+
+## How I think it will come out
+
+**The main result.** On the twelve days the model's Brier score was 22% to 25% lower than the feed's, and lower on every day. Per day, at 5 minutes, the gain went from 15% on Saturday 28 November to 25% on Monday 16 November. It's larger on days when the feed is worse, and weekends are the low end. The fourteen locked days have the same mix: ten weekdays, two Saturdays and two Sundays. Nothing in the model depends on November specifically, and the feed has the same weaknesses in December. So I expect the model to win clearly again, with a gain near 22%. A worse December, with frost or Christmas shopping, would make the feed worse and the gain larger, not smaller.
+
+**What could go wrong.** The model is three to four weeks older than the days it scores, against one to two weeks before. In 0010 a left-out day scored the same as the test week, so I don't expect age itself to matter much. The timetable change is the bigger risk, and mostly through history. But history was always the weakest input: as a baseline on its own in 0007 it was far worse than the feed, and the model leans mostly on the forecast slack. So even if half the connections in the second week lose their history, I expect the gain to drop by a point or two, not to vanish.
+
+**Calibration.** On the twelve days all groups were within 2 points over all rows, but in 0017 weekend groups were up to 5 points out, and the error moves with how good the day's forecasts are (0015). With the model older and a new timetable, I expect it to be a bit worse over all rows, around 2 to 3 points at most, and worse on weekends.
+
+**Rail.** In 0019 the model was 26% better than the feed on rail at 5 minutes and too pessimistic between 0.4 and 0.8. Nothing I've changed since would fix that, so I expect both again. The S-Bahn running less often on two sections changes which B a rider gets there, but the feed and the model see the same rows.
+
+**Decisions.** In 0020 the model at a cost ratio of 3 was 9% to 10% cheaper than the buffered feed, on every day. The buffers were chosen in November too, so both sides age the same way.
+
+## Predictions
+
+**P1. The model wins.** At the listed walk time, the model's Brier score is lower than the feed's at 5, 10 and 20 minutes, with all three intervals above zero. Confidence: 90%.
+
+**P2. By about as much.** At 5 minutes, the gain is between 17% and 27% of the feed's Brier score. Confidence: 70%.
+
+**P3. Calibration holds roughly.** Over all rows at 5 minutes, every tenth with at least 10,000 rows is within 3 points of how often its connections held. Confidence: 55%.
+
+**P4. But not on weekends.** On the four weekend days at 5 minutes, at least one such group is off by more than 2 points. Confidence: 65%.
+
+**P5. Rail gain.** On rail at 180 seconds and 5 minutes, the model beats the feed with the interval above zero, and the gain is between 18% and 34%. Confidence: 80%.
+
+**P6. Rail stays too pessimistic.** On rail at 180 seconds and 5 minutes, each of the groups 0.4 to 0.8 holds more often than the model said. Confidence: 60%.
+
+**P7. Warnings.** At a cost ratio of 3, the model's cost is lower than the buffered feed's at 5, 10 and 20 minutes, with all three intervals above zero, and at 5 minutes the gain is between 4% and 15%. Confidence: 70%.
+
+**P8. The timetable change costs little.** On weekdays, the gain at 5 minutes after the change is within 3 points of the gain before it. Confidence: 65%.
+
+**P9. Any walk time.** At 120, 180 and 300 seconds the model beats the feed at all three horizons, with all nine intervals above zero. Confidence: 85%.
+
+## What I'll do with the answer
+
+Written now so the result can't move it.
+
+- The README's main numbers become these fourteen days, whatever they are. The twelve test days stay in the experiments as development results.
+- At any horizon where the model doesn't beat the feed with the interval above zero, the product gives the feed's answer at that horizon.
+- If the model doesn't beat the buffered feed at a cost ratio of 3, the product warns with the buffered feed and shows the model's probability only as extra information, as decided in 0020.
+- If any group over all rows is more than 3 points off, the README says so next to the main numbers. I don't fix it on these days. Any fix would need new days I haven't looked at.
+- If I find a bug in the evaluation code after the run, I fix it, run again, and report both runs and what the bug was.
+- Then Phase 3 starts, with this model as it is.
+
+## How I'll check
+
+A make target loads the model's training rows, fits the walk model, picks the buffers on the training days, scores the fourteen days and writes everything to `docs/experiments/0021/output.txt`, with per-day tables in `docs/experiments/0021/days.csv`. It reuses the code from 0018 to 0020; the new parts are the week split, the history levels and the gap report, with tests on small hand-made tables. The code check runs on a training day. I commit the code before loading anything from 8 December on, and the build and the evaluation run once, from that commit.
+
+If a prediction is wrong, I write down why I think it was, and I don't change the thresholds.
