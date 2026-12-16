@@ -19,3 +19,4 @@ Short records of why things are the way they are. I don't add a new tool or serv
 - [0015](0015-quieter-alerts.md) Quieter alerts
 - [0016](0016-python-with-uv.md) Python with uv for Phase 2
 - [0017](0017-live-input-from-the-collector.md) Live input from the collector's files
+- [0018](0018-alternatives-from-the-vbb-api.md) Alternatives from VBB's official API
