@@ -9,6 +9,7 @@ from pathlib import Path
 import polars as pl
 import psycopg
 
+from umstieg.baselines import days_between
 from umstieg.db import connect
 
 HORIZONS = (5, 10, 20)
@@ -140,14 +141,18 @@ def write(out_dir: Path, day: date, df: pl.DataFrame, meta: dict) -> Path:
     return path
 
 
+def day_range(text: str) -> list[date]:
+    first, _, last = text.partition("..")
+    return days_between(date.fromisoformat(first), date.fromisoformat(last or first))
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Build the transfer dataset for some days.")
-    parser.add_argument("days", help="comma-separated days, e.g. 2026-11-25,2026-11-29")
+    parser.add_argument("days", help="comma-separated days or ranges, e.g. 2026-11-25..2026-11-29")
     parser.add_argument("--out", type=Path, default=Path("../data/datasets/transfers"))
     args = parser.parse_args(argv)
     commit = git_commit()
-    for text in args.days.split(","):
-        day = date.fromisoformat(text.strip())
+    for day in [d for text in args.days.split(",") for d in day_range(text.strip())]:
         with connect() as conn:
             df, stats = build_day(conn, day)
         meta = manifest(day, df, stats, commit)
