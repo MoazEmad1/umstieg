@@ -58,6 +58,14 @@ class RawSnapshotsTest {
     }
 
     @Test
+    void readsOnlySnapshotsAfterAGivenName() throws IOException {
+        List<ArchivedSnapshot> snapshots = new ArrayList<>();
+        RawSnapshots.readAfter(dayDir, json, "production/2026/11/06/080000", snapshots::add);
+
+        assertThat(snapshots).extracting(ArchivedSnapshot::name).containsExactly("production/2026/11/06/080010");
+    }
+
+    @Test
     void givesTheSameSnapshotsAsTheDayArchive() throws IOException {
         Files.delete(dayDir.resolve("080020.json.tmp"));
         Path archive = root.resolve("production-2026-11-06.tar.zst");

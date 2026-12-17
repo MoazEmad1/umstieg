@@ -22,4 +22,10 @@ class ReplayConfiguration {
     ReplayRunner replayRunner(SnapshotPublisher publisher, ReplayProperties replay) {
         return new ReplayRunner(publisher, replay.path(), json);
     }
+
+    @Bean
+    @ConditionalOnProperty("rt-publisher.follow.source-dir")
+    FollowRunner followRunner(SnapshotPublisher publisher, FollowProperties follow) {
+        return new FollowRunner(publisher, follow, json);
+    }
 }
