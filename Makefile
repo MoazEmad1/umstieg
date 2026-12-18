@@ -1,4 +1,4 @@
-.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines model calibration unseen fitting constraints repair uncertainty weekend sharpness recent live walk modes decision hold final-transfers final
+.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines model calibration unseen fitting constraints repair uncertainty weekend sharpness recent live walk modes decision hold final-transfers final engine-model
 
 up: .env
 	docker compose up -d --wait
@@ -167,3 +167,6 @@ final-transfers: .env
 final:
 	mkdir -p docs/experiments/0021
 	cd python && uv run --locked python -m umstieg.final 2026-11-18 2026-11-24 2026-12-08..2026-12-21 --reference 2026-11-09..2026-11-29 --test-data ../data/datasets/final --days-table ../docs/experiments/0021/days.csv > ../docs/experiments/0021/output.txt
+
+engine-model:
+	cd python && uv run --locked python -m umstieg.engine.model 2026-11-18 2026-11-24 --out ../data/engine

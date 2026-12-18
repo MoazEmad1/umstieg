@@ -30,29 +30,36 @@ def predict_day(rows: pl.DataFrame, day: date, history_days: int) -> pl.DataFram
     history = rows.filter(
         pl.col("day").is_between(day - timedelta(days=history_days), day - timedelta(days=1))
     )
-    kind = day_type(day)
-    same_kind = history.filter(pl.col("day_type") == kind)
+    return with_history(test, history_tables(history, day))
+
+
+def history_tables(history: pl.DataFrame, day: date) -> dict:
+    same_kind = history.filter(pl.col("day_type") == day_type(day))
 
     def share(frame: pl.DataFrame, keys: list[str], name: str) -> pl.DataFrame:
         return frame.group_by(keys).agg(
             pl.col("held").mean().alias(f"{name}_p"), pl.len().alias(f"{name}_n")
         )
 
-    test = test.with_columns(slack_min=pl.col("slack") // 60)
-    by_kind = share(same_kind, CONNECTION, "kind")
-    by_any = share(history, CONNECTION, "any")
-    by_slack = share(
-        history.with_columns(slack_min=pl.col("slack") // 60),
-        ["a_mode", "b_mode", "slack_min"],
-        "slack",
-    )
-    base_rate = same_kind["held"].mean() if same_kind.height else None
+    return {
+        "kind": share(same_kind, CONNECTION, "kind"),
+        "any": share(history, CONNECTION, "any"),
+        "slack": share(
+            history.with_columns(slack_min=pl.col("slack") // 60),
+            ["a_mode", "b_mode", "slack_min"],
+            "slack",
+        ),
+        "base_rate": same_kind["held"].mean() if same_kind.height else None,
+    }
 
+
+def with_history(test: pl.DataFrame, tables: dict) -> pl.DataFrame:
     out = (
-        test.join(by_kind, on=CONNECTION, how="left", nulls_equal=True)
-        .join(by_any, on=CONNECTION, how="left", nulls_equal=True)
-        .join(by_slack, on=["a_mode", "b_mode", "slack_min"], how="left", nulls_equal=True)
-        .with_columns(base_rate=pl.lit(base_rate, dtype=pl.Float64))
+        test.with_columns(slack_min=pl.col("slack") // 60)
+        .join(tables["kind"], on=CONNECTION, how="left", nulls_equal=True)
+        .join(tables["any"], on=CONNECTION, how="left", nulls_equal=True)
+        .join(tables["slack"], on=["a_mode", "b_mode", "slack_min"], how="left", nulls_equal=True)
+        .with_columns(base_rate=pl.lit(tables["base_rate"], dtype=pl.Float64))
     )
     kind_ok = pl.col("kind_n").fill_null(0) >= MIN_HISTORY
     any_ok = pl.col("any_n").fill_null(0) >= MIN_HISTORY
