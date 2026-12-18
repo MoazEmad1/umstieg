@@ -186,7 +186,9 @@ def report(days_table: pl.DataFrame, margins: dict, count: int, seed: int) -> st
         totals = summary(days_table, s)
         if totals.is_empty():
             continue
-        with pl.Config(tbl_width_chars=300, tbl_rows=-1, float_precision=4, fmt_str_lengths=30):
+        with pl.Config(
+            tbl_cols=-1, tbl_width_chars=400, tbl_rows=-1, float_precision=4, fmt_str_lengths=30
+        ):
             parts += [
                 f"Rules on {s} rows with all three moments, per 1000 connections "
                 f"(cost {K} per missed connection without an alert, 1 per needless alert)",
