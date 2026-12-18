@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from umstieg import decision
+from umstieg import decision, hold
 from umstieg.baselines import HORIZONS, day_type, days_between, table
 from umstieg.live import live_view
 from umstieg.modes import is_rail
@@ -303,10 +303,11 @@ def report_checks(checks: pl.DataFrame, gaps: pl.DataFrame) -> list[str]:
         ]
 
 
-def days_csv(days_table, decision_tables, checks, gaps) -> pl.DataFrame:
+def days_csv(days_table, decision_tables, hold_table, checks, gaps) -> pl.DataFrame:
     parts = [
         days_table.with_columns(pl.col("minutes").cast(pl.String), table=pl.lit("brier")),
         decision.long_table(decision_tables),
+        hold_table.with_columns(table=pl.lit("hold")),
         checks.with_columns(table=pl.lit("checks")),
         gaps.with_columns(table=pl.lit("gaps")),
     ]
@@ -346,7 +347,7 @@ def main(argv: list[str] | None = None) -> None:
     print("Test days " + ", ".join(d.isoformat() for d in test_days))
     print()
 
-    briers, checks, hours = [], [], []
+    briers, checks, hours, holds = [], [], [], []
     collected = {key: [] for key in decision.TABLES}
     for d in test_days:
         frame = day_frame(args.test_data, d, args.history_days)
@@ -357,6 +358,7 @@ def main(argv: list[str] | None = None) -> None:
         hours.append(hours_day(frame, d))
         for key, value in decision.score_day(fitted, floor, margins, frame, d).items():
             collected[key] += value
+        holds += hold.score_day(fitted, floor, margins, frame, d)
         del frame
 
     days_table = (
@@ -370,21 +372,20 @@ def main(argv: list[str] | None = None) -> None:
     decision_days, matched = decision.decision_table(hists, margins)
     warn_table, matched_ever = decision.warning_table(hists)
     decision_tables = {"decision": decision_days, "warning": warn_table, "back": hists["back"]}
+    hold_table = pl.DataFrame(holds)
     check_table = pl.DataFrame(checks)
     gaps = gap_table(pl.concat(hours), reference_hours(args.data, parse_range(args.reference)))
 
     args.days_table.parent.mkdir(parents=True, exist_ok=True)
-    days_csv(days_table, decision_tables, check_table, gaps).write_csv(args.days_table)
+    days_csv(days_table, decision_tables, hold_table, check_table, gaps).write_csv(args.days_table)
 
     parts = report_brier(days_table, args.draws, args.seed)
     parts += report_calibration(days_table)
     parts += report_days(days_table, args.change)
     parts += report_checks(check_table, gaps)
     print("\n".join(parts))
-    print(
-        decision.report(decision_tables, margins, matched, matched_ever, args.draws, args.seed),
-        end="",
-    )
+    print(decision.report(decision_tables, margins, matched, matched_ever, args.draws, args.seed))
+    print(hold.report(hold_table, margins, args.draws, args.seed, fixed=hold.CHOSEN), end="")
 
 
 if __name__ == "__main__":

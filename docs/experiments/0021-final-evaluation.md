@@ -81,6 +81,14 @@ All with the day bootstrap from 0013, 10,000 draws of the fourteen days.
 
 **P9. Any walk time.** At 120, 180 and 300 seconds the model beats the feed at all three horizons, with all nine intervals above zero. Confidence: 85%.
 
+## Added on 18 December
+
+Experiment [0022](0022-hold-rule.md) chose when the one alert for a connection goes out: at 20 minutes if the model says below 0.5, else at 10 minutes if 20 and 10 both say below 0.75, else at 5 if 5 says so. I added this rule to the scoring before loading any day from 3 December on, with the same rule for the buffered feed. The run also reports the other three rules from 0022, for comparison only.
+
+**P10. The alert rule.** Under this rule the model costs less than the buffered feed under the same rule, with the interval above zero, and the gain is between 4% and 15%. On the November test days it was 9.2%, the same as P7 at a single moment, so I give it the same range and confidence. Confidence: 70%.
+
+If P10 is wrong, the engine alerts with the buffered feed under this rule.
+
 ## What I'll do with the answer
 
 Written now so the result can't move it.

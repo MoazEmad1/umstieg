@@ -30,6 +30,7 @@ MEASURES = (
     "at_5",
 )
 SLACK = 0.05
+CHOSEN = "two in a row, early if sure"
 
 
 def moments(fitted, floor, frame: pl.DataFrame, subset: str) -> pl.DataFrame:
@@ -166,7 +167,7 @@ def chosen(totals: pl.DataFrame) -> str:
     return within.sort("minutes_per_miss", descending=True)["rule"][0]
 
 
-def report(days_table: pl.DataFrame, margins: dict, count: int, seed: int) -> str:
+def report(days_table: pl.DataFrame, margins: dict, count: int, seed: int, fixed=None) -> str:
     days = sorted(days_table["day"].unique())
     boot = draws(1, len(days), count, seed)[1]
     parts = [
@@ -285,6 +286,9 @@ def report(days_table: pl.DataFrame, margins: dict, count: int, seed: int) -> st
             parts += [f"Cost per 1000, model minus buffered feed, {s} rows", table(rows), ""]
 
         picked[s] = chosen(totals)
+    if fixed:
+        parts.append(f"Rule fixed before this run: {fixed}")
+        return "\n".join(parts) + "\n"
     parts.append(
         f"Chosen rule (most minutes within {SLACK:.0%} of the cheapest model rule, all rows): "
         f"{picked['all']}"

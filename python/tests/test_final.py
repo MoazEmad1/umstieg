@@ -123,7 +123,10 @@ def test_main_scores_feed_and_model_on_the_same_rows(tmp_path, capsys):
     out = capsys.readouterr().out
     written = pl.read_csv(out_table, infer_schema_length=None)
 
-    assert set(written["table"].unique()) >= {"brier", "decision", "checks", "gaps"}
+    assert set(written["table"].unique()) >= {"brier", "decision", "hold", "checks", "gaps"}
+    holds = written.filter((pl.col("table") == "hold") & (pl.col("subset") == "all"))
+    assert holds.height == 2 * 2 * 4
+    assert holds.group_by("day").agg(pl.col("rows").n_unique())["rows"].to_list() == [1, 1]
     brier = written.filter(pl.col("table") == "brier")
     per_model = brier.group_by("model", "subset", "walk", "minutes").agg(pl.col("rows").sum())
     paired = per_model.pivot(on="model", index=["subset", "walk", "minutes"], values="rows")
@@ -136,5 +139,8 @@ def test_main_scores_feed_and_model_on_the_same_rows(tmp_path, capsys):
         "Weekdays before and after the timetable change",
         "Rows per day against the same weekday",
         "Cost per 1000 connections on all rows",
+        "Cost per 1000, model minus buffered feed, all rows",
+        "Rule fixed before this run: two in a row, early if sure",
     ):
         assert heading in out
+    assert "Chosen rule" not in out
