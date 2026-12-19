@@ -1,11 +1,13 @@
 package io.github.moazemad1.umstieg.rtsink;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -56,5 +58,35 @@ class SchemaMigrationTest {
         assertThat(jdbc.queryForList(
                 "SELECT inhrelid::regclass::text FROM pg_inherits WHERE inhparent = 'rt_stop_time_latest'::regclass",
                 String.class)).containsExactly("rt_stop_time_latest_20261106");
+    }
+
+    @Test
+    void createsTheEngineTablesInTheirOwnSchema() {
+        var tables = jdbc.queryForList(
+                "SELECT tablename FROM pg_tables WHERE schemaname = 'engine'", String.class);
+
+        assertThat(tables).containsExactlyInAnyOrder("watch", "score", "alert", "outbox", "outcome", "progress");
+    }
+
+    @Test
+    void allowsOneAlertPerWatchAndOnlyAtAScoredMoment() {
+        long watch = jdbc.queryForObject("""
+                INSERT INTO engine.watch (a_trip_id, a_service_date, a_stop_key_from_id, a_stop_key,
+                                          b_trip_id, b_service_date, b_stop_key_from_id, b_stop_key)
+                VALUES ('a', '2026-11-18', true, 's1', 'b', '2026-11-18', true, 's2')
+                RETURNING watch_id""", Long.class);
+        jdbc.update("""
+                INSERT INTO engine.score (watch_id, minutes, snapshot_id, fetched_at, p, inputs, model_commit)
+                VALUES (?, 10, 'x', '2026-11-18T08:00:00Z', 0.4, '{}', 'c')""", watch);
+        String alert = """
+                INSERT INTO engine.alert (watch_id, minutes, rule, p, snapshot_id, fetched_at)
+                VALUES (?, ?, 'two in a row', 0.4, 'x', '2026-11-18T08:00:00Z')""";
+
+        assertThatThrownBy(() -> jdbc.update(alert, watch, 20)).isInstanceOf(DataIntegrityViolationException.class);
+        jdbc.update(alert, watch, 10);
+        assertThatThrownBy(() -> jdbc.update(alert, watch, 10)).isInstanceOf(DataIntegrityViolationException.class);
+        jdbc.update("INSERT INTO engine.outbox (watch_id, payload) VALUES (?, '{}')", watch);
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO engine.outbox (watch_id, payload) VALUES (?, '{}')", watch))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 }
