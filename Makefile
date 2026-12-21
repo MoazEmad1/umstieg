@@ -1,4 +1,4 @@
-.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines model calibration unseen fitting constraints repair uncertainty weekend sharpness recent live walk modes decision hold final-transfers final engine-model
+.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines model calibration unseen fitting constraints repair uncertainty weekend sharpness recent live walk modes decision hold final-transfers final engine-model engine
 
 up: .env
 	docker compose up -d --wait
@@ -170,3 +170,7 @@ final:
 
 engine-model:
 	cd python && uv run --locked python -m umstieg.engine.model 2026-11-18 2026-11-24 --out ../data/engine
+
+engine: .env
+	docker compose up -d --wait postgres
+	set -a && . ./.env && set +a && cd python && uv run --locked python -m umstieg.engine.run
