@@ -1,0 +1,108 @@
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+
+from umstieg.baselines import (
+    CONNECTION,
+    HORIZONS,
+    day_type,
+    days_between,
+    history_tables,
+    load,
+    with_history,
+)
+from umstieg.model import SOURCE_COLUMNS
+from umstieg.repair import running_max
+from umstieg.transfers import BERLIN
+from umstieg.walk import at_walk
+
+SQL = (Path(__file__).with_name("inputs.sql")).read_text()
+TEXT = ("a_route_id", "a_mode", "from_stop_id", "b_route_id", "b_mode", "to_stop_id")
+SCHEMA = {
+    "watch_id": pl.Int64,
+    "walk_seconds": pl.Int64,
+    **{c: pl.String for c in TEXT},
+    "b_last_stop_id": pl.String,
+    "min_transfer_time": pl.Int64,
+    "walk_from_timetable": pl.Boolean,
+    "a_arr_plan": pl.Datetime("us", "UTC"),
+    "b_dep_plan": pl.Datetime("us", "UTC"),
+    "a_fc": pl.Datetime("us", "UTC"),
+    "b_fc": pl.Datetime("us", "UTC"),
+}
+
+
+def read_inputs(conn, watch_ids: list[int], fetched_at: datetime) -> pl.DataFrame:
+    with conn.cursor() as cur:
+        cur.execute(SQL, {"watch_ids": watch_ids, "fetched_at": fetched_at})
+        names = [c.name for c in cur.description]
+        rows = cur.fetchall()
+    return pl.DataFrame(rows, schema=names, orient="row").cast(SCHEMA)
+
+
+def a_value() -> pl.Expr:
+    return pl.col("a_fc").fill_null(pl.col("a_arr_plan"))
+
+
+def due(inputs: pl.DataFrame, fetched_at: datetime, scored: set) -> list[tuple[int, int]]:
+    out = []
+    for watch_id, value in inputs.select("watch_id", a_value()).iter_rows():
+        for h in HORIZONS:
+            if (watch_id, h) not in scored and value - timedelta(minutes=h) <= fetched_at:
+                out.append((watch_id, h))
+    return out
+
+
+def frame(inputs: pl.DataFrame) -> pl.DataFrame:
+    def seconds(later: pl.Expr, earlier: pl.Expr) -> pl.Expr:
+        return (later - earlier).dt.total_seconds()
+
+    a_fc = a_value()
+    b_fc = pl.col("b_fc").fill_null(pl.col("b_dep_plan"))
+    return (
+        inputs.filter(pl.col("min_transfer_time").is_not_null())
+        .with_columns(
+            day=a_fc.dt.date(),
+            hour=pl.col("a_arr_plan").dt.convert_time_zone(BERLIN).dt.hour(),
+            slack=seconds(pl.col("b_dep_plan"), pl.col("a_arr_plan")) - pl.col("min_transfer_time"),
+            actual_gap=pl.lit(None, dtype=pl.Int64),
+            held=pl.lit(None, dtype=pl.Boolean),
+            **{f"forecast_gap_{h}": seconds(b_fc, a_fc) for h in HORIZONS},
+            **{f"a_from_feed_{h}": pl.col("a_fc").is_not_null() for h in HORIZONS},
+            **{f"b_from_feed_{h}": pl.col("b_fc").is_not_null() for h in HORIZONS},
+        )
+        .with_columns(
+            day_type=pl.col("day").map_elements(day_type, return_dtype=pl.String),
+        )
+    )
+
+
+def history_for(data_dir: Path, day: date, history_days: int) -> dict:
+    days = days_between(day - timedelta(days=history_days), day - timedelta(days=1))
+    present = [d for d in days if (data_dir / f"{d.isoformat()}.parquet").exists()]
+    if present:
+        rows = load(data_dir, present, SOURCE_COLUMNS)
+    else:
+        rows = pl.DataFrame(
+            schema={
+                **{c: pl.String for c in CONNECTION},
+                "a_mode": pl.String,
+                "b_mode": pl.String,
+                "slack": pl.Int64,
+                "held": pl.Boolean,
+                "day": pl.Date,
+                "day_type": pl.String,
+            }
+        )
+    return history_tables(rows, day)
+
+
+def view(rows: pl.DataFrame, tables: dict) -> pl.DataFrame:
+    walk = pl.col("walk_seconds").fill_null(pl.col("min_transfer_time"))
+    return at_walk(with_history(rows, tables), walk)
+
+
+def score(saved: dict, rows: pl.DataFrame, h: int) -> np.ndarray:
+    return running_max(saved["fitted"], rows, "free", h, saved["floor"][h])
