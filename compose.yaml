@@ -184,6 +184,42 @@ services:
       JAVA_TOOL_OPTIONS: -Xmx512m
     restart: unless-stopped
 
+  engine:
+    build:
+      context: python
+      args:
+        COMMIT: ${COMMIT:-unknown}
+    image: umstieg-engine
+    profiles: [engine]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-umstieg}
+      POSTGRES_USER: ${POSTGRES_USER:-umstieg}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - ./data/engine:/data/engine:ro
+      - ./data/datasets/live:/data/datasets/live:ro
+    command: [umstieg.engine.run, --model, /data/engine, --data, /data/datasets/live]
+    restart: unless-stopped
+
+  history:
+    image: umstieg-engine
+    profiles: [history]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-umstieg}
+      POSTGRES_USER: ${POSTGRES_USER:-umstieg}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - ./data/datasets/live:/data/datasets/live
+    command: [umstieg.engine.history, --out, /data/datasets/live]
+
   upload:
     build: services/upload
     image: umstieg-upload

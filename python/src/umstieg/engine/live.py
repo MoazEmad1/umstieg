@@ -79,9 +79,13 @@ def frame(inputs: pl.DataFrame) -> pl.DataFrame:
     )
 
 
-def history_for(data_dir: Path, day: date, history_days: int) -> dict:
+def present_days(data_dir: Path, day: date, history_days: int) -> list[date]:
     days = days_between(day - timedelta(days=history_days), day - timedelta(days=1))
-    present = [d for d in days if (data_dir / f"{d.isoformat()}.parquet").exists()]
+    return [d for d in days if (data_dir / f"{d.isoformat()}.parquet").exists()]
+
+
+def history_for(data_dir: Path, day: date, history_days: int) -> dict:
+    present = present_days(data_dir, day, history_days)
     if present:
         rows = load(data_dir, present, SOURCE_COLUMNS)
     else:

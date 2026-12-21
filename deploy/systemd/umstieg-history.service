@@ -1,0 +1,13 @@
+[Unit]
+Description=Build the recent transfer days the umstieg engine needs
+Wants=network-online.target
+After=network-online.target docker.service
+OnFailure=umstieg-history-failed.service
+
+[Service]
+Type=oneshot
+User=umstieg
+WorkingDirectory=/home/umstieg/umstieg
+TimeoutStartSec=3h
+ExecStartPre=/usr/bin/mkdir -p data/datasets/live
+ExecStart=/usr/bin/docker compose --profile history run --rm -T history

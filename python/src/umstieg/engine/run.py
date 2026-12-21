@@ -9,7 +9,15 @@ import polars as pl
 
 from umstieg.baselines import HORIZONS
 from umstieg.engine import model as engine_model
-from umstieg.engine.live import due, frame, history_for, read_inputs, score, view
+from umstieg.engine.live import (
+    due,
+    frame,
+    history_for,
+    present_days,
+    read_inputs,
+    score,
+    view,
+)
 from umstieg.hold import CHOSEN
 from umstieg.model import features
 from umstieg.walk import EXTRA
@@ -51,12 +59,16 @@ class Engine:
         self.data_dir = data_dir
         self.history_days = history_days
         self.scorer = scorer
-        self.history: dict[date, dict] = {}
+        self.history: dict[tuple, dict] = {}
 
     def tables(self, day: date) -> dict:
-        if day not in self.history:
-            self.history = {day: history_for(self.data_dir, day, self.history_days)}
-        return self.history[day]
+        key = (day, tuple(present_days(self.data_dir, day, self.history_days)))
+        if key not in self.history:
+            self.history = {
+                k: v for k, v in self.history.items() if k[0] >= day - timedelta(days=1)
+            }
+            self.history[key] = history_for(self.data_dir, day, self.history_days)
+        return self.history[key]
 
     def next_snapshots(self, settle: timedelta, limit: int = 100) -> list[tuple[str, datetime]]:
         return self.conn.execute(
@@ -199,7 +211,7 @@ def main(argv: list[str] | None = None) -> None:
 
     parser = argparse.ArgumentParser(description=f"Score watched connections ({CHOSEN}).")
     parser.add_argument("--model", type=Path, default=Path("../data/engine"))
-    parser.add_argument("--data", type=Path, default=Path("../data/datasets/transfers"))
+    parser.add_argument("--data", type=Path, default=Path("../data/datasets/live"))
     parser.add_argument("--interval", type=float, default=10.0)
     parser.add_argument("--settle", type=float, default=20.0)
     parser.add_argument("--once", action="store_true")
