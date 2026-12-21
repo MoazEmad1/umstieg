@@ -113,7 +113,8 @@ def build_day(conn: psycopg.Connection, day: date) -> tuple[pl.DataFrame, dict[s
         batches = pl.read_database(
             "SELECT * FROM transfer_row", connection=cur, iter_batches=True, batch_size=BATCH
         )
-        df = pl.concat(list(batches), how="vertical_relaxed")
+        frames = list(batches)
+    df = pl.concat(frames, how="vertical_relaxed") if frames else pl.DataFrame()
     if df.is_empty():
         raise RuntimeError(f"no transfers found for {day}; is that day in Postgres?")
     return add_derived(df), stats
