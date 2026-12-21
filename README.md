@@ -10,12 +10,15 @@ flowchart LR
     A --> R[rt-publisher] --> K[(Kafka)] --> S[rt-sink] --> P[(Postgres)] --> G[Grafana]
     GTFS[VBB GTFS timetable] --> L[gtfs-loader] --> P
     P --> T[transfer dataset] --> M[model]
+    P --> E[alert engine] --> W[(alerts)]
+    M --> E
 ```
 
 **Status**
 - Phase 1 (data in): done. The collector has saved both VBB feeds since 1 November 2026, and any day can be replayed through Kafka into Postgres and Grafana.
-- Phase 2 (prediction): the model beats the feed's own forecast at every horizon, and over all rows its probabilities are within 2 points of how often connections held. On S-Bahn and U-Bahn connections alone they are up to 4 points too low in the middle. A final test on two weeks I haven't looked at (8 to 21 December) is still to come.
-- Phases 3 and 4 (product, extras): not started.
+- Phase 2 (prediction): the model beats the feed's own forecast at every horizon, and over all rows its probabilities are within 2 points of how often connections held. On S-Bahn and U-Bahn connections alone they are up to 4 points too low in the middle. A final test on two weeks I haven't looked at (8 to 21 December) runs from 23 December.
+- Phase 3 (product): in progress. The alert engine scores watched connections from live data at 20, 10 and 5 minutes, alerts with the rule from [0022](docs/experiments/0022-hold-rule.md) and logs every score, alert and outcome. It has a Docker image and a nightly history build. I checked it against a November day, but it is not deployed yet, and there is no rider page yet.
+- Phase 4 (extras): not started.
 
 ## What the model does
 
@@ -31,13 +34,15 @@ On S-Bahn and U-Bahn connections alone ([0019](docs/experiments/0019-rail-and-mo
 
 As a warning, the gain is smaller. Say a missed connection without a warning costs 3 and a needless warning costs 1, so the model warns below 0.75. Against the feed with the best safety margin for that cost, chosen on the training days, the model's cost is 9% to 10% lower at every horizon and on every test day, mostly because it gives a third fewer needless warnings ([0020](docs/experiments/0020-decision-value.md)). At a cost of 1, warning below 0.5, it's only 1% to 2% better than the feed. The cost ratio is my assumption, so 0020 reports 1, 3 and 9.
 
+A warning can go out at 20, 10 or 5 minutes, but only once. [0022](docs/experiments/0022-hold-rule.md) compared rules for when. The one I chose warns at 20 minutes if the model is below 0.5, at 10 if it's below 0.75 at both 20 and 10, and otherwise at 5 if it's below 0.75. It costs 1.4% more than warning only at 5 minutes, but a rider who misses the connection hears about it 9.9 minutes ahead on average instead of 4.0. Under this rule the model's cost is still 9.2% below the buffered feed.
+
 The model is better on every test day at every horizon. Over all rows its probabilities are within 2 points of how often connections held, for example 85.7% predicted against 84.8% held in the 0.8 group. In [0017](docs/experiments/0017-live-horizon.md), on Saturdays and Sundays some groups were up to 5 points out. The lead holds whatever walk time the rider needs: at 120, 180 and 300 seconds the model is 19% to 24% better than the feed at 5 minutes ([0018](docs/experiments/0018-walk-time.md)).
 
 Two limits to keep in mind. A connection "held" if B's last reported departure was at least the walk time after A's last reported arrival. Those times come from the feed too, and in [0002](docs/experiments/0002-settled-stops.md) 15% of them still moved by 2 minutes or more after the train left, so the label is the feed's final word, not an independent measurement. And a row is a possible transfer, not a rider: a stop with six bus lines gives many more rows than an S-Bahn platform, so bus to bus is 39% of rows. So I report S-Bahn and U-Bahn on their own next to all rows. The model beats the feed in every pair of modes, but on S-Bahn and U-Bahn its probabilities between 0.4 and 0.8 are 1 to 4 points too low, which is a weak spot I haven't fixed.
 
 ## How I work
 
-Every experiment states its predictions, with a confidence, and is committed before any result exists. Results go in as they came out, with why the wrong ones were wrong. So far 73 of 112 tested predictions were right. When a later experiment showed that an earlier one measured something unrealistic, I added a note to the earlier one instead of rewriting it. The final test weeks were [locked](docs/final-test.md) before they were collected.
+Every experiment states its predictions, with a confidence, and is committed before any result exists. Results go in as they came out, with why the wrong ones were wrong. So far 79 of 118 tested predictions were right. When a later experiment showed that an earlier one measured something unrealistic, I added a note to the earlier one instead of rewriting it. The final test weeks were [locked](docs/final-test.md) before they were collected.
 
 | | Question | Right | What changed |
 |---|---|---|---|
@@ -61,6 +66,8 @@ Every experiment states its predictions, with a confidence, and is committed bef
 | [0018](docs/experiments/0018-walk-time.md) | Walk time as the rider's input | 6 of 6 | One model for any walk time |
 | [0019](docs/experiments/0019-rail-and-mode-pairs.md) | S-Bahn and U-Bahn, and every mode pair | 5 of 6 | Better in every pair; rail calibration is a weak spot |
 | [0020](docs/experiments/0020-decision-value.md) | What is the model worth as a warning? | 5 of 6 | 9% to 10% lower cost when a miss costs 3; warn below 0.75 |
+| [0021](docs/experiments/0021-final-evaluation.md) | Does it hold on the locked weeks? | runs from 23 December | |
+| [0022](docs/experiments/0022-hold-rule.md) | How long must a warning hold? | 6 of 6 | Warn early only when sure; 9.9 minutes ahead per miss |
 
 ## Run it
 
@@ -87,6 +94,15 @@ make walk                       # reruns 0018 (about 15 hours) into docs/experim
 ```
 
 Each experiment has its own make target, named in its "How I'll check" section.
+
+The alert engine ([ADR 0020](docs/decisions/0020-alert-engine.md)) reads the sink's tables:
+
+```bash
+make engine-model   # trains the model on 18 to 24 November into data/engine
+make engine-image   # builds the Python image
+make history        # builds the last 8 days into data/datasets/live
+make engine         # scores, alerts and settles from the snapshots in Postgres
+```
 
 The collector side (`make collector`, `pack`, `upload`) runs on a small VM that only collects. [ADR 0003](docs/decisions/0003-raw-snapshot-collector-first.md) explains why. `make analyse ARCHIVE=...` reads a downloaded archive directly, without Kafka, as in 0001 and 0002.
 
