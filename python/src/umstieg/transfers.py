@@ -98,6 +98,9 @@ def add_derived(df: pl.DataFrame) -> pl.DataFrame:
     return out
 
 
+BATCH = 200_000
+
+
 def build_day(conn: psycopg.Connection, day: date) -> tuple[pl.DataFrame, dict[str, int]]:
     with conn.cursor() as cur:
         cur.execute("CREATE TEMP TABLE build_day (day date NOT NULL)")
@@ -106,7 +109,11 @@ def build_day(conn: psycopg.Connection, day: date) -> tuple[pl.DataFrame, dict[s
         cur.execute("SELECT * FROM build_stats")
         names = [c.name for c in cur.description]
         stats = dict(zip(names, cur.fetchone(), strict=True))
-    df = pl.read_database("SELECT * FROM transfer_row", connection=conn)
+    with conn.cursor(name="transfer_rows") as cur:
+        batches = pl.read_database(
+            "SELECT * FROM transfer_row", connection=cur, iter_batches=True, batch_size=BATCH
+        )
+        df = pl.concat(list(batches), how="vertical_relaxed")
     if df.is_empty():
         raise RuntimeError(f"no transfers found for {day}; is that day in Postgres?")
     return add_derived(df), stats
