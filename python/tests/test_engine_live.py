@@ -2,11 +2,11 @@ from datetime import date, timedelta
 
 import polars as pl
 import pytest
-from test_transfers_build import DAY, X, add_snapshots, seed
+from test_transfers_build import DAY, add_snapshots, add_trip, at, seed
 
 from umstieg.baselines import CONNECTION, HORIZONS, history_tables, with_history
 from umstieg.decision import subset_view
-from umstieg.engine.live import due, frame, history_for, read_inputs, view
+from umstieg.engine.live import due, frame, history_for, link, read_inputs, view
 from umstieg.live import live_view
 from umstieg.model import features
 from umstieg.transfers import build_day
@@ -30,12 +30,21 @@ def values(f: pl.DataFrame) -> list:
     ]
 
 
-def watch(conn, a_trip, b_trip, from_stop, to_stop, walk=None) -> int:
+def watch(conn, row: dict, walk=None) -> int:
     return conn.execute(
-        "INSERT INTO engine.watch (a_trip_id, a_service_date, a_stop_key_from_id, a_stop_key,"
-        " b_trip_id, b_service_date, b_stop_key_from_id, b_stop_key, walk_seconds)"
-        " VALUES (%s, %s, true, %s, %s, %s, true, %s, %s) RETURNING watch_id",
-        (a_trip, DAY, from_stop, b_trip, DAY, to_stop, walk),
+        "INSERT INTO engine.watch (a_route_id, a_stop_id, a_arr_plan,"
+        " b_route_id, b_stop_id, b_dep_plan, b_last_stop_id, walk_seconds)"
+        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING watch_id",
+        (
+            row["a_route_id"],
+            row["from_stop_id"],
+            row["a_arr_plan"],
+            row["b_route_id"],
+            row["to_stop_id"],
+            row["b_dep_plan"],
+            row["b_last_stop_id"],
+            walk,
+        ),
     ).fetchone()[0]
 
 
@@ -54,11 +63,10 @@ def scenario(db):
     add_snapshots(db, "09:00", "10:30")
     rows = dataset(db)
     ids = {
-        r["b_trip_id"]: watch(
-            db, r["a_trip_id"], r["b_trip_id"], r["from_stop_id"], r["to_stop_id"]
-        )
+        r["b_trip_id"]: watch(db, r)
         for r in rows.filter(pl.col("a_trip_id") == "A1").iter_rows(named=True)
     }
+    link(db, list(ids.values()))
     return db, rows, ids
 
 
@@ -103,13 +111,107 @@ def test_inputs_at_the_live_moment_equal_the_dataset_row(scenario):
 def test_a_rider_walk_replaces_the_listed_one(scenario):
     db, rows, ids = scenario
     b1 = rows.filter(pl.col("b_trip_id") == "B1").row(0, named=True)
-    w = watch(db, "A1", "B1", X, b1["to_stop_id"], walk=300)
+    w = watch(db, b1, walk=300)
+    link(db, [w])
 
     row = view(frame(read_inputs(db, [w], b1["live_at_5"])), tables(rows)).row(0, named=True)
 
     assert row["min_transfer_time"] == 300
     assert row["listed_walk_5"] == 120
     assert row["slack"] == b1["slack"] + 120 - 300
+
+
+def linked(conn, w: int) -> tuple:
+    return conn.execute(
+        "SELECT a_trip_id, b_trip_id FROM engine.watch WHERE watch_id = %s", (w,)
+    ).fetchone()
+
+
+def test_links_the_planned_trips(scenario):
+    db, _, ids = scenario
+
+    assert {b: linked(db, w) for b, w in ids.items()} == {b: ("A1", b) for b in ids}
+
+
+def test_scores_from_the_plan_until_the_trip_is_in_the_feed(scenario):
+    db, rows, _ = scenario
+    b1 = rows.filter(pl.col("b_trip_id") == "B1").row(0, named=True)
+    plan = b1["b_dep_plan"] + timedelta(seconds=30)
+    w = watch(db, b1 | {"b_dep_plan": plan})
+    link(db, [w])
+
+    row = frame(read_inputs(db, [w], b1["live_at_5"])).row(0, named=True)
+    assert linked(db, w) == ("A1", None)
+    assert not row["b_from_feed_5"]
+    assert row["forecast_gap_5"] == (plan - b1["a_fc_live_5"]).total_seconds()
+
+    add_trip(db, "B1-late", b1["b_route_id"], [(b1["to_stop_id"], None, None, plan, 0)])
+    link(db, [w])
+    assert linked(db, w) == ("A1", "B1-late")
+
+
+def test_links_a_trip_that_has_no_delay_yet(scenario):
+    db, rows, _ = scenario
+    b1 = rows.filter(pl.col("b_trip_id") == "B1").row(0, named=True)
+    plan = b1["b_dep_plan"] + timedelta(seconds=30)
+    add_trip(db, "B1-new", b1["b_route_id"], [(b1["to_stop_id"], None, None, plan, None)])
+    w = watch(db, b1 | {"b_dep_plan": plan})
+
+    link(db, [w])
+
+    assert linked(db, w) == ("A1", "B1-new")
+
+
+def test_prefers_the_copy_of_a_trip_that_has_a_delay(scenario):
+    db, rows, _ = scenario
+    b1 = rows.filter(pl.col("b_trip_id") == "B1").row(0, named=True)
+    plan = b1["b_dep_plan"] + timedelta(seconds=30)
+    for trip, delay in (("0-plan-only", None), ("1-live", 60)):
+        add_trip(db, trip, b1["b_route_id"], [(b1["to_stop_id"], None, None, plan, delay)])
+    w = watch(db, b1 | {"b_dep_plan": plan})
+
+    link(db, [w])
+
+    assert linked(db, w) == ("A1", "1-live")
+
+
+def test_moves_to_a_copy_with_a_delay_and_stays_there(scenario):
+    db, rows, _ = scenario
+    b1 = rows.filter(pl.col("b_trip_id") == "B1").row(0, named=True)
+    plan = b1["b_dep_plan"] + timedelta(seconds=30)
+    stop = b1["to_stop_id"]
+    add_trip(db, "0-plan-only", b1["b_route_id"], [(stop, None, None, plan, None)])
+    w = watch(db, b1 | {"b_dep_plan": plan})
+    link(db, [w])
+    assert linked(db, w) == ("A1", "0-plan-only")
+
+    add_trip(db, "1-live", b1["b_route_id"], [(stop, None, None, plan, 60)])
+    link(db, [w])
+    assert linked(db, w) == ("A1", "1-live")
+
+    db.execute(
+        "UPDATE rt_stop_time_latest SET departure_delay = NULL, departure_time = %s"
+        " WHERE trip_id = '1-live'",
+        (plan,),
+    )
+    link(db, [w])
+    assert linked(db, w) == ("A1", "1-live")
+
+
+def test_links_neither_a_cancelled_trip_nor_one_to_another_last_stop(scenario):
+    db, rows, _ = scenario
+    b1 = rows.filter(pl.col("b_trip_id") == "B1").row(0, named=True)
+    plan = b1["b_dep_plan"] + timedelta(seconds=30)
+    here = (b1["to_stop_id"], None, None, plan, 0)
+    end = at("12:30")
+    add_trip(db, "0-cancelled", b1["b_route_id"], [here], cancelled=True)
+    add_trip(db, "1-elsewhere", b1["b_route_id"], [here, ("elsewhere", end, 0, None, None)])
+    add_trip(db, "2-right", b1["b_route_id"], [here, (b1["b_last_stop_id"], end, 0, None, None)])
+    w = watch(db, b1 | {"b_dep_plan": plan})
+
+    link(db, [w])
+
+    assert linked(db, w) == ("A1", "2-right")
 
 
 def test_history_for_skips_days_that_are_not_built(tmp_path):

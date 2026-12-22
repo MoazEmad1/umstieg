@@ -19,6 +19,7 @@ from umstieg.transfers import BERLIN
 from umstieg.walk import at_walk
 
 SQL = (Path(__file__).with_name("inputs.sql")).read_text()
+LINK = (Path(__file__).with_name("link.sql")).read_text()
 TEXT = ("a_route_id", "a_mode", "from_stop_id", "b_route_id", "b_mode", "to_stop_id")
 SCHEMA = {
     "watch_id": pl.Int64,
@@ -32,6 +33,11 @@ SCHEMA = {
     "a_fc": pl.Datetime("us", "UTC"),
     "b_fc": pl.Datetime("us", "UTC"),
 }
+
+
+def link(conn, watch_ids: list[int]) -> None:
+    for side, plan, event in (("a", "arr_plan", "arrival"), ("b", "dep_plan", "departure")):
+        conn.execute(LINK.format(side=side, plan=plan, event=event), {"watch_ids": watch_ids})
 
 
 def read_inputs(conn, watch_ids: list[int], fetched_at: datetime) -> pl.DataFrame:

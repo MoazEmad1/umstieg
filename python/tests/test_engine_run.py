@@ -40,10 +40,7 @@ def engine(db, tmp_path):
     add_snapshots(db, "09:00", "10:45")
     rows = dataset(db)
     a1 = rows.filter(pl.col("a_trip_id") == "A1")
-    ids = {
-        r["b_trip_id"]: watch(db, "A1", r["b_trip_id"], r["from_stop_id"], r["to_stop_id"])
-        for r in a1.iter_rows(named=True)
-    }
+    ids = {r["b_trip_id"]: watch(db, r) for r in a1.iter_rows(named=True)}
     by_id = {v: k for k, v in ids.items()}
 
     def scorer(saved, part, h):
@@ -92,6 +89,18 @@ def test_settles_each_watch_with_the_datasets_label(engine):
     assert table(db, "SELECT count(*) AS n FROM engine.watch WHERE done_at IS NULL")["n"][0] == 0
     progress = table(db, "SELECT fetched_at FROM engine.progress")["fetched_at"][0]
     assert progress == at("10:45")
+
+
+def test_a_departure_without_a_delay_leaves_the_outcome_open(engine):
+    eng, db, a1, ids = engine
+    db.execute("UPDATE rt_stop_time_latest SET departure_delay = NULL WHERE trip_id = 'B1'")
+    eng.run_once()
+
+    out = table(db, "SELECT watch_id, a_arr, b_dep, held FROM engine.outcome")
+    b1 = out.filter(pl.col("watch_id") == ids["B1"]).row(0, named=True)
+    assert b1["a_arr"] is not None
+    assert (b1["b_dep"], b1["held"]) == (None, None)
+    assert out.filter(pl.col("watch_id") != ids["B1"])["held"].null_count() == 0
 
 
 def test_running_again_changes_nothing(engine):

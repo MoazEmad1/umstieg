@@ -13,6 +13,7 @@ from umstieg.engine.live import (
     due,
     frame,
     history_for,
+    link,
     present_days,
     read_inputs,
     score,
@@ -102,6 +103,7 @@ class Engine:
         ]
         counts = {"scores": 0, "alerts": 0, "settled": 0}
         if open_ids:
+            link(self.conn, open_ids)
             inputs = read_inputs(self.conn, open_ids, fetched_at)
             p = self.scored(open_ids)
             alerted = {
@@ -190,9 +192,8 @@ class Engine:
         for w in ids:
             self.conn.execute(
                 "INSERT INTO engine.outcome (watch_id, a_arr, b_dep, held)"
-                " SELECT w.watch_id, a.arrival_time, b.departure_time,"
-                "        b.departure_time - a.arrival_time"
-                "          >= make_interval(secs => coalesce(w.walk_seconds, %s))"
+                " SELECT w.watch_id, t.a_arr, t.b_dep,"
+                "        t.b_dep - t.a_arr >= make_interval(secs => coalesce(w.walk_seconds, %s))"
                 " FROM engine.watch w"
                 " LEFT JOIN rt_stop_time_latest a ON a.source = 'production'"
                 "  AND a.trip_id = w.a_trip_id AND a.service_date = w.a_service_date"
@@ -200,6 +201,9 @@ class Engine:
                 " LEFT JOIN rt_stop_time_latest b ON b.source = 'production'"
                 "  AND b.trip_id = w.b_trip_id AND b.service_date = w.b_service_date"
                 "  AND b.stop_key_from_id = w.b_stop_key_from_id AND b.stop_key = w.b_stop_key"
+                " CROSS JOIN LATERAL (SELECT"
+                "   CASE WHEN a.arrival_delay IS NOT NULL THEN a.arrival_time END AS a_arr,"
+                "   CASE WHEN b.departure_delay IS NOT NULL THEN b.departure_time END AS b_dep) t"
                 " WHERE w.watch_id = %s",
                 (listed.get(w) or 180, w),
             )

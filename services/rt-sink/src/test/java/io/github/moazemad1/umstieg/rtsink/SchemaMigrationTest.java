@@ -71,9 +71,8 @@ class SchemaMigrationTest {
     @Test
     void allowsOneAlertPerWatchAndOnlyAtAScoredMoment() {
         long watch = jdbc.queryForObject("""
-                INSERT INTO engine.watch (a_trip_id, a_service_date, a_stop_key_from_id, a_stop_key,
-                                          b_trip_id, b_service_date, b_stop_key_from_id, b_stop_key)
-                VALUES ('a', '2026-11-18', true, 's1', 'b', '2026-11-18', true, 's2')
+                INSERT INTO engine.watch (a_route_id, a_stop_id, a_arr_plan, b_route_id, b_stop_id, b_dep_plan, b_last_stop_id)
+                VALUES ('r1', 's1', '2026-11-18T08:10:00Z', 'r2', 's2', '2026-11-18T08:15:00Z', 's9')
                 RETURNING watch_id""", Long.class);
         jdbc.update("""
                 INSERT INTO engine.score (watch_id, minutes, snapshot_id, fetched_at, p, inputs, model_commit)

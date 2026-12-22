@@ -5,21 +5,9 @@ w AS (
   SELECT * FROM engine.watch WHERE watch_id = ANY(%(watch_ids)s)
 ),
 plan AS (
-  SELECT w.watch_id,
-         a.stop_id AS from_stop_id, a.arrival_time - make_interval(secs => a.arrival_delay) AS a_arr_plan,
-         b.stop_id AS to_stop_id, b.departure_time - make_interval(secs => b.departure_delay) AS b_dep_plan,
-         ta.route_id AS a_route_id, tb.route_id AS b_route_id
+  SELECT watch_id, a_stop_id AS from_stop_id, a_arr_plan, b_stop_id AS to_stop_id, b_dep_plan,
+         a_route_id, b_route_id, b_last_stop_id AS last_stop_id
   FROM w
-  JOIN rt_stop_time_latest a
-    ON a.source = 'production' AND a.trip_id = w.a_trip_id AND a.service_date = w.a_service_date
-   AND a.stop_key_from_id = w.a_stop_key_from_id AND a.stop_key = w.a_stop_key
-  JOIN rt_stop_time_latest b
-    ON b.source = 'production' AND b.trip_id = w.b_trip_id AND b.service_date = w.b_service_date
-   AND b.stop_key_from_id = w.b_stop_key_from_id AND b.stop_key = w.b_stop_key
-  JOIN rt_trip_latest ta
-    ON ta.source = 'production' AND ta.trip_id = w.a_trip_id AND ta.service_date = w.a_service_date
-  JOIN rt_trip_latest tb
-    ON tb.source = 'production' AND tb.trip_id = w.b_trip_id AND tb.service_date = w.b_service_date
 ),
 station AS (
   SELECT p.watch_id,
@@ -37,7 +25,7 @@ station AS (
 )
 SELECT w.watch_id, w.walk_seconds,
        p.a_route_id, am.mode AS a_mode, p.from_stop_id,
-       p.b_route_id, bm.mode AS b_mode, p.to_stop_id, te.last_stop_id AS b_last_stop_id,
+       p.b_route_id, bm.mode AS b_mode, p.to_stop_id, p.last_stop_id AS b_last_stop_id,
        coalesce(s.listed, CASE WHEN s.from_station = s.to_station THEN 180 END) AS min_transfer_time,
        s.listed IS NOT NULL AS walk_from_timetable,
        p.a_arr_plan, p.b_dep_plan,
@@ -45,14 +33,6 @@ SELECT w.watch_id, w.walk_seconds,
 FROM w
 JOIN plan p ON p.watch_id = w.watch_id
 JOIN station s ON s.watch_id = w.watch_id
-LEFT JOIN LATERAL (
-  SELECT l.stop_id AS last_stop_id FROM rt_stop_time_latest l
-  WHERE l.source = 'production' AND l.trip_id = w.b_trip_id AND l.service_date = w.b_service_date
-    AND l.stop_id IS NOT NULL
-  ORDER BY coalesce(l.arrival_time, l.departure_time) DESC NULLS LAST,
-           l.stop_sequence DESC NULLS LAST, l.stop_key_from_id DESC, l.stop_key DESC
-  LIMIT 1
-) te ON true
 LEFT JOIN LATERAL (
   SELECT CASE r.route_type
            WHEN 109 THEN 'S-Bahn' WHEN 400 THEN 'U-Bahn' WHEN 900 THEN 'Tram'
