@@ -1,0 +1,37 @@
+Tables from 18 to 22 November, Brier score on 23 and 24 November
+ 5 min  15 s  time left          all 0.06063  rail 0.04058
+ 5 min  15 s  + modes            all 0.05969  rail 0.03723
+ 5 min  15 s  + in feed          all 0.06063  rail 0.04047
+ 5 min  15 s  + modes + in feed  all 0.05970  rail 0.03725
+ 5 min  30 s  time left          all 0.06064  rail 0.04057
+ 5 min  30 s  + modes            all 0.05970  rail 0.03723
+ 5 min  30 s  + in feed          all 0.06064  rail 0.04046
+ 5 min  30 s  + modes + in feed  all 0.05971  rail 0.03725
+ 5 min  60 s  time left          all 0.06068  rail 0.04051
+ 5 min  60 s  + modes            all 0.05976  rail 0.03723
+ 5 min  60 s  + in feed          all 0.06069  rail 0.04040
+ 5 min  60 s  + modes + in feed  all 0.05977  rail 0.03725
+10 min  15 s  time left          all 0.06748  rail 0.04582
+10 min  15 s  + modes            all 0.06638  rail 0.04237
+10 min  15 s  + in feed          all 0.06746  rail 0.04562
+10 min  15 s  + modes + in feed  all 0.06638  rail 0.04239
+10 min  30 s  time left          all 0.06749  rail 0.04582
+10 min  30 s  + modes            all 0.06639  rail 0.04237
+10 min  30 s  + in feed          all 0.06747  rail 0.04562
+10 min  30 s  + modes + in feed  all 0.06639  rail 0.04239
+10 min  60 s  time left          all 0.06752  rail 0.04577
+10 min  60 s  + modes            all 0.06644  rail 0.04237
+10 min  60 s  + in feed          all 0.06751  rail 0.04557
+10 min  60 s  + modes + in feed  all 0.06644  rail 0.04240
+20 min  15 s  time left          all 0.07682  rail 0.05200
+20 min  15 s  + modes            all 0.07551  rail 0.04821
+20 min  15 s  + in feed          all 0.07650  rail 0.05169
+20 min  15 s  + modes + in feed  all 0.07514  rail 0.04824
+20 min  30 s  time left          all 0.07683  rail 0.05200
+20 min  30 s  + modes            all 0.07551  rail 0.04821
+20 min  30 s  + in feed          all 0.07651  rail 0.05169
+20 min  30 s  + modes + in feed  all 0.07514  rail 0.04824
+20 min  60 s  time left          all 0.07685  rail 0.05197
+20 min  60 s  + modes            all 0.07554  rail 0.04821
+20 min  60 s  + in feed          all 0.07653  rail 0.05165
+20 min  60 s  + modes + in feed  all 0.07518  rail 0.04825

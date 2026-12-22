@@ -1,4 +1,4 @@
-.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines model calibration unseen fitting constraints repair uncertainty weekend sharpness recent live walk modes decision hold final-transfers final engine-model engine engine-image history
+.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines model calibration unseen fitting constraints repair uncertainty weekend sharpness recent live walk modes decision hold feed-table final-transfers final engine-model engine engine-image history
 
 up: .env
 	docker compose up -d --wait
@@ -159,6 +159,10 @@ decision:
 hold:
 	mkdir -p docs/experiments/0022
 	cd python && uv run --locked python -m umstieg.hold 2026-11-18 2026-11-24 2026-11-14..2026-11-17 2026-11-25..2026-12-02 --days-table ../docs/experiments/0022/days.csv > ../docs/experiments/0022/output.txt
+
+feed-table:
+	mkdir -p docs/experiments/0023
+	cd python && uv run --locked python -m umstieg.feedtable 2026-11-18..2026-11-24 2026-11-14..2026-11-17 2026-11-25..2026-12-02 --days-table ../docs/experiments/0023/days.csv > ../docs/experiments/0023/output.txt
 
 final-transfers: .env
 	docker compose up -d --wait postgres

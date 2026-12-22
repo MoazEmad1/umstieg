@@ -1,0 +1,11 @@
+400000 random rows of 2026-11-26, model from commit 7fbb675
+
+5 minutes
+connection, same kind of day   rows  90.0%  table 0.0597  model 0.0575  gain  3.8%  share of the lead 97.0%
+modes and slack                rows   9.2%  table 0.0654  model 0.0649  gain  0.7%  share of the lead  2.1%
+connection, any day            rows   0.8%  table 0.0610  model 0.0585  gain  4.1%  share of the lead  0.9%
+
+20 minutes
+connection, same kind of day   rows  90.0%  table 0.0746  model 0.0710  gain  4.8%  share of the lead 96.7%
+modes and slack                rows   9.2%  table 0.0810  model 0.0802  gain  1.0%  share of the lead  2.2%
+connection, any day            rows   0.8%  table 0.0771  model 0.0724  gain  6.1%  share of the lead  1.1%
