@@ -1,0 +1,4 @@
+Share of a Wednesday's planned stops whose key was also in an earlier Wednesday's plan
+route                      2 Dec in 25 Nov 99.6%   16 Dec in 2 Dec 98.6%
+route + stop               2 Dec in 25 Nov 99.4%   16 Dec in 2 Dec 97.0%
+route + stop + last_stop   2 Dec in 25 Nov 99.1%   16 Dec in 2 Dec 94.9%

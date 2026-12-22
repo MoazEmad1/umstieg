@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from umstieg import decision, hold
+from umstieg import decision, feedtable, hold
 from umstieg.baselines import HORIZONS, day_type, days_between, table
 from umstieg.live import live_view
 from umstieg.modes import is_rail
@@ -241,6 +241,7 @@ def report_days(days_table: pl.DataFrame, change: date) -> list[str]:
     rows = []
     for d in days:
         feed = brier_of(days_table, model_keys("all", "listed", 5, "feed"), [d])
+        tab = brier_of(days_table, model_keys("all", "listed", 5, feedtable.NAME), [d])
         mod = brier_of(days_table, model_keys("all", "listed", 5), [d])
         rows.append(
             {
@@ -248,8 +249,10 @@ def report_days(days_table: pl.DataFrame, change: date) -> list[str]:
                 "day_type": day_type(d),
                 "timetable": "new" if d >= change else "old",
                 "feed": f"{feed:.6f}",
+                "feed_table": f"{tab:.6f}",
                 "model": f"{mod:.6f}",
                 "gain": f"{(feed - mod) / feed:.4f}",
+                "gain_vs_table": f"{(tab - mod) / tab:.4f}",
             }
         )
     parts = ["Per day, all rows at the listed walk time, 5 minutes", table(rows), ""]
@@ -263,14 +266,17 @@ def report_days(days_table: pl.DataFrame, change: date) -> list[str]:
         if not picked:
             continue
         feed = brier_of(days_table, model_keys("all", "listed", 5, "feed"), picked)
+        tab = brier_of(days_table, model_keys("all", "listed", 5, feedtable.NAME), picked)
         mod = brier_of(days_table, model_keys("all", "listed", 5), picked)
         split.append(
             {
                 "weekdays": label,
                 "days": len(picked),
                 "feed": f"{feed:.6f}",
+                "feed_table": f"{tab:.6f}",
                 "model": f"{mod:.6f}",
                 "gain": (feed - mod) / feed,
+                "gain_vs_table": (tab - mod) / tab,
             }
         )
     if len(split) == 2:
@@ -278,8 +284,11 @@ def report_days(days_table: pl.DataFrame, change: date) -> list[str]:
         parts.append(
             f"Timetable change on {change}: weekday gain after minus before, {diff:.2f} points"
         )
+        lead = 100 * (split[1]["gain_vs_table"] - split[0]["gain_vs_table"])
+        parts.append(f"The same for the gain over the feed table, {lead:.2f} points")
     for row in split:
-        row["gain"] = f"{row['gain']:.4f}"
+        for column in ("gain", "gain_vs_table"):
+            row[column] = f"{row[column]:.4f}"
     parts += ["Weekdays before and after the timetable change, 5 minutes", table(split), ""]
     return parts
 
@@ -303,10 +312,15 @@ def report_checks(checks: pl.DataFrame, gaps: pl.DataFrame) -> list[str]:
         ]
 
 
-def days_csv(days_table, decision_tables, hold_table, checks, gaps) -> pl.DataFrame:
+def days_csv(
+    days_table, decision_tables, table_decisions, hold_table, checks, gaps
+) -> pl.DataFrame:
     parts = [
         days_table.with_columns(pl.col("minutes").cast(pl.String), table=pl.lit("brier")),
         decision.long_table(decision_tables),
+        table_decisions.with_columns(
+            pl.col("minutes").cast(pl.String), table=pl.lit("feed table decision")
+        ),
         hold_table.with_columns(table=pl.lit("hold")),
         checks.with_columns(table=pl.lit("checks")),
         gaps.with_columns(table=pl.lit("gaps")),
@@ -347,7 +361,10 @@ def main(argv: list[str] | None = None) -> None:
     print("Test days " + ", ".join(d.isoformat() for d in test_days))
     print()
 
+    tables = feedtable.fit(args.data, train_days)
+
     briers, checks, hours, holds = [], [], [], []
+    table_decisions, table_holds = [], []
     collected = {key: [] for key in decision.TABLES}
     for d in test_days:
         frame = day_frame(args.test_data, d, args.history_days)
@@ -359,25 +376,29 @@ def main(argv: list[str] | None = None) -> None:
         for key, value in decision.score_day(fitted, floor, margins, frame, d).items():
             collected[key] += value
         holds += hold.score_day(fitted, floor, margins, frame, d)
+        briers += feedtable.brier_day(tables, frame, d)
+        table_decisions += feedtable.decision_day(tables, frame, d)
+        table_holds += feedtable.hold_day(tables, frame, d)
         del frame
 
-    days_table = (
-        pl.concat(briers)
-        .select(
-            "model", "subset", "walk", "day", "minutes", "tenth", "rows", "sum_p", "held", "sse"
-        )
-        .sort("model", "subset", "walk", "day", "minutes", "tenth")
+    days_table = pl.concat([b.select(feedtable.BRIER_COLUMNS) for b in briers]).sort(
+        "model", "subset", "walk", "day", "minutes", "tenth"
     )
     hists = {key: pl.concat(value, how="vertical_relaxed") for key, value in collected.items()}
     decision_days, matched = decision.decision_table(hists, margins)
     warn_table, matched_ever = decision.warning_table(hists)
     decision_tables = {"decision": decision_days, "warning": warn_table, "back": hists["back"]}
     hold_table = pl.DataFrame(holds)
+    all_holds = pl.concat([hold_table, pl.DataFrame(table_holds)])
+    table_days = pl.DataFrame(table_decisions)
+    all_decisions = pl.concat([decision_days, table_days], how="diagonal_relaxed")
     check_table = pl.DataFrame(checks)
     gaps = gap_table(pl.concat(hours), reference_hours(args.data, parse_range(args.reference)))
 
     args.days_table.parent.mkdir(parents=True, exist_ok=True)
-    days_csv(days_table, decision_tables, hold_table, check_table, gaps).write_csv(args.days_table)
+    days_csv(days_table, decision_tables, table_days, all_holds, check_table, gaps).write_csv(
+        args.days_table
+    )
 
     parts = report_brier(days_table, args.draws, args.seed)
     parts += report_calibration(days_table)
@@ -385,7 +406,8 @@ def main(argv: list[str] | None = None) -> None:
     parts += report_checks(check_table, gaps)
     print("\n".join(parts))
     print(decision.report(decision_tables, margins, matched, matched_ever, args.draws, args.seed))
-    print(hold.report(hold_table, margins, args.draws, args.seed, fixed=hold.CHOSEN), end="")
+    print(hold.report(hold_table, margins, args.draws, args.seed, fixed=hold.CHOSEN))
+    print(feedtable.report(days_table, all_decisions, all_holds, args.draws, args.seed), end="")
 
 
 if __name__ == "__main__":

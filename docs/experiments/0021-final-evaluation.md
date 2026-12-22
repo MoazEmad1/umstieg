@@ -89,6 +89,35 @@ Experiment [0022](0022-hold-rule.md) chose when the one alert for a connection g
 
 If P10 is wrong, the engine alerts with the buffered feed under this rule.
 
+## Added on 22 December
+
+The baseline above, the feed's yes or no, is too easy. The Brier score punishes a wrong 0 or 1 hard, so the model gets part of its lead just for giving a probability. In [0023](0023-fair-feed-baseline.md) I turned the feed's forecast into a probability with a lookup table from the same training week: the time left over in the forecast, both modes, and whether each trip was already in the feed. On the twelve November test days the model is 22% to 25% better than the yes or no, but only 3.7%, 4.3% and 4.8% better than this table at 5, 10 and 20 minutes.
+
+So I added the feed table to this evaluation, before loading any day from 3 December on. It's built on 18 to 24 November and scored on the same rows as the model: Brier at every walk time and on rail, the cost of warnings, and the alert rule from 0022. P1 to P10 stay as they are.
+
+Before writing the predictions below I knew three more things:
+
+- The archives for 19 and 20 December are 21 and 18 MB, against 31 to 37 MB for the November weekends. I only looked at file sizes. That probably means long gaps in the feed on the last weekend.
+- Most of the model's lead over the table seems to come from history, which is what the timetable change could break. So I compared the plans of three Wednesdays ([0021/timetables.py](0021/timetables.py), output in [0021/timetables.txt](0021/timetables.txt)). Of the planned stops on 16 December, 97.0% have a route and stop that were also in the plan for 2 December, and 94.9% also have the same last stop. From 25 November to 2 December it was 99.4% and 99.1%. A connection needs both of its trips, so I expect up to about 8% to lose their history, not half.
+- I ran the changed evaluation on a 10% sample of two training days, 18 and 19 November, with a small model, to check that it works. The leads over the table there were 3.7% and 2.5%.
+
+**How I think it will come out.** The lead is small, but it was there on all twelve days, between 2.0% and 4.7% at 5 minutes, and it didn't shrink over the eight days after training. The model is now two to four weeks old, and it has more to go stale than a table has. Connections that lose their history fall back to the share for their modes and slack, where the lead was about 1% on the November day I checked. That should cost a few tenths of a point on the days right after 13 December, and less each day as new history builds up. Connections that keep their key but get a different planned gap carry a history that no longer fits, and I can't tell how many there are. I also expect the last weekend to be noisy. So I expect a lead of about 3.5% at 5 minutes.
+
+**P11. The model beats the feed table.** At the listed walk time over all rows, and on rail at 180 seconds, the model's Brier score is lower than the table's at 5, 10 and 20 minutes, with all six intervals above zero. Confidence: 85%.
+
+**P12. By a little.** Over all rows at 5 minutes, the gain over the table is between 2.5% and 4.5%. Confidence: 65%.
+
+**P13. Alerts.** Under the alert rule from 0022 over all rows, the model costs less than the table under the same rule, with the interval above zero, and the gain is between 2.5% and 7.5%. In November it was 5.1%. Confidence: 70%.
+
+**P14. The timetable change.** On weekdays at 5 minutes, the gain over the table after the change is within 1 point of the gain before it. In November single weekdays ranged from 2.8% to 4.4%, with Mondays and Tuesdays at the high end. Three of the six weekdays after the change are Mondays or Tuesdays, against one of four before, which should hide part of any loss. Confidence: 70%.
+
+What follows from them, on top of the list below:
+
+- The README gives the model's lead over the feed table first, and the lead over the yes or no second.
+- At any horizon where the model doesn't beat the table with the interval above zero over all rows, the product gives the table's probability at that horizon. This replaces the feed's yes or no in the list below, unless the table itself does worse than the yes or no.
+- If the model beats the buffered feed under the alert rule but doesn't beat the table with the interval above zero, the engine alerts from the table. It needs no history and no nightly build.
+- If the gain over the table at 5 minutes is below 2%, the README says that a lookup table does almost the same job.
+
 ## What I'll do with the answer
 
 Written now so the result can't move it.

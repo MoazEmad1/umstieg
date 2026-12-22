@@ -75,17 +75,22 @@ def brier_row(model, day, sse, rows=1000):
 
 def test_the_timetable_split_compares_weekdays_only():
     days = {
-        date(2026, 12, 11): (100.0, 80.0),
-        date(2026, 12, 12): (100.0, 99.0),
-        date(2026, 12, 14): (100.0, 70.0),
+        date(2026, 12, 11): (100.0, 90.0, 80.0),
+        date(2026, 12, 12): (100.0, 99.0, 99.0),
+        date(2026, 12, 14): (100.0, 80.0, 70.0),
     }
     rows = []
-    for d, (feed, model) in days.items():
-        rows += [brier_row("feed", d, feed), brier_row("model", d, model)]
+    for d, (feed, tab, model) in days.items():
+        rows += [
+            brier_row("feed", d, feed),
+            brier_row("feed table", d, tab),
+            brier_row("model", d, model),
+        ]
 
     text = "\n".join(report_days(pl.DataFrame(rows), date(2026, 12, 13)))
 
     assert "weekday gain after minus before, 10.00 points" in text
+    assert "over the feed table, 1.39 points" in text
 
 
 def test_main_scores_feed_and_model_on_the_same_rows(tmp_path, capsys):
@@ -125,12 +130,13 @@ def test_main_scores_feed_and_model_on_the_same_rows(tmp_path, capsys):
 
     assert set(written["table"].unique()) >= {"brier", "decision", "hold", "checks", "gaps"}
     holds = written.filter((pl.col("table") == "hold") & (pl.col("subset") == "all"))
-    assert holds.height == 2 * 2 * 4
+    assert holds.height == 2 * 3 * 4
     assert holds.group_by("day").agg(pl.col("rows").n_unique())["rows"].to_list() == [1, 1]
     brier = written.filter(pl.col("table") == "brier")
     per_model = brier.group_by("model", "subset", "walk", "minutes").agg(pl.col("rows").sum())
     paired = per_model.pivot(on="model", index=["subset", "walk", "minutes"], values="rows")
     assert (paired["feed"] == paired["model"]).all()
+    assert (paired["feed table"] == paired["model"]).all()
     assert paired.height == 15
     for heading in (
         "Brier score at the live moment",
@@ -140,6 +146,9 @@ def test_main_scores_feed_and_model_on_the_same_rows(tmp_path, capsys):
         "Rows per day against the same weekday",
         "Cost per 1000 connections on all rows",
         "Cost per 1000, model minus buffered feed, all rows",
+        "Brier score: yes/no feed, feed table and model",
+        "Cost per 1000: buffered feed, feed table and model",
+        "Cost per 1000, one alert: buffered feed, feed table and model",
         "Rule fixed before this run: two in a row, early if sure",
     ):
         assert heading in out
