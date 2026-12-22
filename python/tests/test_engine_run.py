@@ -1,5 +1,3 @@
-from datetime import timedelta
-
 import numpy as np
 import polars as pl
 import pytest
@@ -63,7 +61,7 @@ def table(db, sql):
 def test_scores_each_moment_once_at_the_live_moment(engine):
     eng, db, a1, ids = engine
 
-    assert eng.run_once(timedelta(0)) == 106
+    assert eng.run_once() == 106
 
     scores = table(db, "SELECT watch_id, minutes, fetched_at FROM engine.score")
     assert scores.height == 3 * len(ids)
@@ -75,7 +73,7 @@ def test_scores_each_moment_once_at_the_live_moment(engine):
 
 def test_alerts_once_by_the_chosen_rule_and_fills_the_outbox(engine):
     eng, db, _, ids = engine
-    eng.run_once(timedelta(0))
+    eng.run_once()
 
     alerts = dict(table(db, "SELECT watch_id, minutes FROM engine.alert").iter_rows())
     assert alerts == {ids["B1"]: 10, ids["B3"]: 20, ids["E2"]: 5}
@@ -86,7 +84,7 @@ def test_alerts_once_by_the_chosen_rule_and_fills_the_outbox(engine):
 
 def test_settles_each_watch_with_the_datasets_label(engine):
     eng, db, a1, ids = engine
-    eng.run_once(timedelta(0))
+    eng.run_once()
 
     held = dict(table(db, "SELECT watch_id, held FROM engine.outcome").iter_rows())
     for r in a1.iter_rows(named=True):
@@ -98,15 +96,47 @@ def test_settles_each_watch_with_the_datasets_label(engine):
 
 def test_running_again_changes_nothing(engine):
     eng, db, _, _ = engine
-    eng.run_once(timedelta(0))
+    eng.run_once()
     before = table(db, "SELECT count(*) AS n FROM engine.score")["n"][0]
 
-    assert eng.run_once(timedelta(0)) == 0
+    assert eng.run_once() == 0
     assert table(db, "SELECT count(*) AS n FROM engine.score")["n"][0] == before
 
 
-def test_waits_for_a_snapshot_to_settle(engine):
-    eng, db, _, _ = engine
+def snapshots(db, *rows):
+    for hhmm, expected, written in rows:
+        db.execute(
+            "INSERT INTO rt_snapshot (snapshot_id, source, fetched_at, trip_updates, dead_letters)"
+            " VALUES (%s, 'production', %s, %s, 0)",
+            (hhmm, at(hhmm), expected),
+        )
+        if written:
+            db.execute("INSERT INTO rt_snapshot_written VALUES (%s, %s)", (hhmm, written))
 
-    assert eng.run_once(timedelta(hours=1)) == 0
-    assert table(db, "SELECT count(*) AS n FROM engine.progress")["n"][0] == 0
+
+@pytest.mark.parametrize(
+    "rows, ready",
+    [
+        ([("09:00", 5, 5), ("09:01", 5, 3), ("09:02", 5, 0)], ["09:00"]),
+        ([("09:00", 5, 4), ("09:01", 5, 5)], ["09:00", "09:01"]),
+        ([("09:00", 5, 5), ("09:01", 0, 0)], ["09:00", "09:01"]),
+        ([("09:00", 5, 4), ("09:01", 0, 0)], []),
+    ],
+    ids=["stops at a half-written one", "lost record", "no feed", "no feed after half-written"],
+)
+def test_takes_only_snapshots_that_are_fully_written(db, tmp_path, rows, ready):
+    snapshots(db, *rows)
+    eng = Engine(db, {"facts": {"commit": "test"}}, tmp_path)
+
+    assert [s for s, _ in eng.next_snapshots()] == ready
+
+
+def test_goes_on_once_the_rest_is_written(db, tmp_path):
+    snapshots(db, ("09:00", 5, 3))
+    eng = Engine(db, {"facts": {"commit": "test"}}, tmp_path)
+    assert eng.run_once() == 0
+
+    db.execute("UPDATE rt_snapshot_written SET trip_updates = 5")
+
+    assert eng.run_once() == 1
+    assert eng.run_once() == 0

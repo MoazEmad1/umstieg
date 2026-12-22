@@ -70,15 +70,27 @@ class Engine:
             self.history[key] = history_for(self.data_dir, day, self.history_days)
         return self.history[key]
 
-    def next_snapshots(self, settle: timedelta, limit: int = 100) -> list[tuple[str, datetime]]:
+    def next_snapshots(self, limit: int = 100) -> list[tuple[str, datetime]]:
         return self.conn.execute(
-            "SELECT s.snapshot_id, s.fetched_at FROM rt_snapshot s"
-            " LEFT JOIN engine.progress p ON p.source = s.source"
-            " WHERE s.source = 'production' AND s.received_at <= now() - %s"
-            "   AND (p.source IS NULL"
-            "        OR (s.fetched_at, s.snapshot_id) > (p.fetched_at, p.snapshot_id))"
+            "WITH s AS ("
+            "  SELECT s.snapshot_id, s.fetched_at, s.trip_updates > 0 AS has_feed,"
+            "         coalesce(w.trip_updates, 0) >= s.trip_updates AS written"
+            "  FROM rt_snapshot s"
+            "  LEFT JOIN rt_snapshot_written w ON w.snapshot_id = s.snapshot_id"
+            "  LEFT JOIN engine.progress p ON p.source = s.source"
+            "  WHERE s.source = 'production'"
+            "    AND (p.source IS NULL"
+            "         OR (s.fetched_at, s.snapshot_id) > (p.fetched_at, p.snapshot_id))"
+            "), last_written AS ("
+            "  SELECT max(fetched_at) AS t FROM s WHERE has_feed AND written"
+            "), blocked AS ("
+            "  SELECT min(s.fetched_at) AS t FROM s, last_written l"
+            "  WHERE s.has_feed AND s.fetched_at > coalesce(l.t, '-infinity')"
+            ")"
+            " SELECT s.snapshot_id, s.fetched_at FROM s, blocked b"
+            " WHERE s.fetched_at < coalesce(b.t, 'infinity')"
             " ORDER BY s.fetched_at, s.snapshot_id LIMIT %s",
-            (settle, limit),
+            (limit,),
         ).fetchall()
 
     def process(self, snapshot_id: str, fetched_at: datetime) -> dict[str, int]:
@@ -196,9 +208,9 @@ class Engine:
             )
         return len(ids)
 
-    def run_once(self, settle: timedelta) -> int:
+    def run_once(self) -> int:
         done = 0
-        while batch := self.next_snapshots(settle):
+        while batch := self.next_snapshots():
             for snapshot_id, fetched_at in batch:
                 self.process(snapshot_id, fetched_at)
                 self.conn.commit()
@@ -213,7 +225,6 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--model", type=Path, default=Path("../data/engine"))
     parser.add_argument("--data", type=Path, default=Path("../data/datasets/live"))
     parser.add_argument("--interval", type=float, default=10.0)
-    parser.add_argument("--settle", type=float, default=20.0)
     parser.add_argument("--once", action="store_true")
     args = parser.parse_args(argv)
 
@@ -221,7 +232,7 @@ def main(argv: list[str] | None = None) -> None:
     with connect() as conn:
         engine = Engine(conn, saved, args.data)
         while True:
-            done = engine.run_once(timedelta(seconds=args.settle))
+            done = engine.run_once()
             if done:
                 print(f"processed {done} snapshots", flush=True)
             if args.once:

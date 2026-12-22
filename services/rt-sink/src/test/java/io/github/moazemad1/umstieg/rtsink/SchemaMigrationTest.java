@@ -31,7 +31,7 @@ class SchemaMigrationTest {
                 String.class);
 
         assertThat(tables).containsExactlyInAnyOrder(
-                "gtfs_feed", "flyway_rt_sink_history", "rt_snapshot", "rt_trip_latest", "rt_trip_change",
+                "gtfs_feed", "flyway_rt_sink_history", "rt_snapshot", "rt_snapshot_written", "rt_trip_latest", "rt_trip_change",
                 "rt_stop_time_latest", "rt_stop_time_change");
     }
 

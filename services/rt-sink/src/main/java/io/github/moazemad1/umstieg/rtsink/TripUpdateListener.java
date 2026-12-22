@@ -28,15 +28,20 @@ public class TripUpdateListener {
     public void onBatch(List<ConsumerRecord<String, byte[]>> records) {
         List<TripUpdateRows> rows = new ArrayList<>(records.size());
         List<CompletableFuture<?>> dead = new ArrayList<>();
+        List<String> deadSnapshotIds = new ArrayList<>();
         for (var record : records) {
             try {
                 rows.add(TripUpdateDecoder.decode(record.value(), origin(record)));
             } catch (InvalidProtocolBufferException | RuntimeException e) {
                 dead.add(deadLetters.send(record, e));
+                Header snapshotId = record.headers().lastHeader("snapshot_id");
+                if (snapshotId != null) {
+                    deadSnapshotIds.add(new String(snapshotId.value(), StandardCharsets.UTF_8));
+                }
             }
         }
         CompletableFuture.allOf(dead.toArray(CompletableFuture[]::new)).join();
-        stats.batch(rows, dead.size(), changes.write(rows));
+        stats.batch(rows, dead.size(), changes.write(rows, deadSnapshotIds));
     }
 
     static Origin origin(ConsumerRecord<String, byte[]> record) {

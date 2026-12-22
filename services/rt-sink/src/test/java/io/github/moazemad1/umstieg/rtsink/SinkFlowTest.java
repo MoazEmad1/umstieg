@@ -93,6 +93,9 @@ class SinkFlowTest {
         assertThat(jdbc.queryForList(
                 "SELECT trip_id || ':' || arrival_delay FROM rt_stop_time_change ORDER BY trip_id, fetched_at", String.class))
                 .containsExactly("t1:60", "t1:120", "t2:0");
+        assertThat(jdbc.queryForList(
+                "SELECT right(snapshot_id, 6) || ':' || trip_updates FROM rt_snapshot_written ORDER BY snapshot_id", String.class))
+                .containsExactly("080000:2", "080010:1", "080020:2");
         assertThat(readAll(DLQ, 3)).extracting(record -> header(record, "error"))
                 .hasSize(3)
                 .contains("trip update without trip_id", "missing header source")

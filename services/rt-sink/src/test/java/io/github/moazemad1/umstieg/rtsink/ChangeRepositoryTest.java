@@ -35,7 +35,7 @@ class ChangeRepositoryTest {
 
     @BeforeEach
     void emptyTables() {
-        jdbc.execute("TRUNCATE rt_trip_latest, rt_trip_change, rt_stop_time_latest, rt_stop_time_change");
+        jdbc.execute("TRUNCATE rt_snapshot_written, rt_trip_latest, rt_trip_change, rt_stop_time_latest, rt_stop_time_change");
     }
 
     @Test
@@ -90,6 +90,15 @@ class ChangeRepositoryTest {
         assertThat(first).isEqualTo(new ChangeRepository.Written(1, 2));
         assertThat(second).isEqualTo(new ChangeRepository.Written(0, 0));
         assertThat(count("rt_stop_time_change")).isEqualTo(2);
+    }
+
+    @Test
+    void addsUpTheTripUpdatesOfASnapshotAcrossBatches() {
+        repository.write(List.of(delayed(60, "2026-11-06T08:00:00Z"), delayed(60, "2026-11-06T08:01:00Z")));
+        repository.write(List.of(delayed(60, "2026-11-06T08:01:00Z")), List.of("production/2026/11/06/080100"));
+
+        assertThat(jdbc.queryForList("SELECT trip_updates FROM rt_snapshot_written ORDER BY snapshot_id", Integer.class))
+                .containsExactly(1, 3);
     }
 
     @Test

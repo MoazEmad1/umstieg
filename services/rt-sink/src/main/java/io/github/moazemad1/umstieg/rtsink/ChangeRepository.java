@@ -10,7 +10,9 @@ import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -80,6 +82,12 @@ public class ChangeRepository {
             FROM changed
             """;
 
+    private static final String WRITTEN_SQL = """
+            INSERT INTO rt_snapshot_written AS written (snapshot_id, trip_updates)
+            VALUES (?, ?)
+            ON CONFLICT (snapshot_id) DO UPDATE SET trip_updates = written.trip_updates + EXCLUDED.trip_updates
+            """;
+
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final Set<LocalDate> partitions = ConcurrentHashMap.newKeySet();
@@ -90,12 +98,23 @@ public class ChangeRepository {
     }
 
     public Written write(List<TripUpdateRows> updates) {
+        return write(updates, List.of());
+    }
+
+    public Written write(List<TripUpdateRows> updates, List<String> deadSnapshotIds) {
         ensurePartitions(updates);
         List<TripRow> trips = updates.stream().map(TripUpdateRows::trip).toList();
         List<StopRow> stops = updates.stream().flatMap(update -> update.stops().stream()).toList();
-        return transactions.execute(status -> new Written(
-                sum(jdbc.batchUpdate(TRIP_SQL, trips, 1000, ChangeRepository::setTrip)),
-                sum(jdbc.batchUpdate(STOP_SQL, stops, 1000, ChangeRepository::setStop))));
+        Map<String, Integer> perSnapshot = new TreeMap<>();
+        trips.forEach(trip -> perSnapshot.merge(trip.snapshotId(), 1, Integer::sum));
+        deadSnapshotIds.forEach(id -> perSnapshot.merge(id, 1, Integer::sum));
+        return transactions.execute(status -> {
+            var written = new Written(
+                    sum(jdbc.batchUpdate(TRIP_SQL, trips, 1000, ChangeRepository::setTrip)),
+                    sum(jdbc.batchUpdate(STOP_SQL, stops, 1000, ChangeRepository::setStop)));
+            perSnapshot.forEach((id, count) -> jdbc.update(WRITTEN_SQL, id, count));
+            return written;
+        });
     }
 
     private void ensurePartitions(Collection<TripUpdateRows> updates) {

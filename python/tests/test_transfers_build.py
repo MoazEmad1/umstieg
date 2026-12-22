@@ -276,6 +276,7 @@ def add_snapshots(conn, first: str, last: str, skip: tuple[str, ...] = ()):
                 " dead_letters) VALUES (%s, 'production', %s, 1, 0)",
                 (t.isoformat(), t),
             )
+            conn.execute("INSERT INTO rt_snapshot_written VALUES (%s, 1)", (t.isoformat(),))
         t += timedelta(minutes=1)
 
 

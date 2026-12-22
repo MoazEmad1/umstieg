@@ -21,3 +21,6 @@ The model is only tested at three moments: when the feed first puts A 20, 10 and
 
 ## Consequences
 The earliest alert is about 20 minutes before A arrives, and a forecast that jumps between two moments is only seen at the next one. Scoring every poll needs a new dataset with a row per snapshot, which I'll only build if the log shows alerts coming too late. The nightly build has to run on the VM, so its time and memory there are part of the first week's measurements.
+
+## Added on 22 December
+The snapshot row and its trip updates travel through separate Kafka topics, so after a backlog the row can be in Postgres minutes before the forecasts it stands for. The engine first waited a fixed 20 seconds, which would have scored such a snapshot on half its data. Now the sink counts the trip updates it has written per snapshot, and the engine takes a snapshot only when that count is complete, or when a later one is. If the sink crashes between writing a batch and committing its offset, up to 1,000 trip updates are counted twice, and that one snapshot can look complete too early.
