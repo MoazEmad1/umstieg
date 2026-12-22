@@ -16,27 +16,29 @@ flowchart LR
 
 **Status**
 - Phase 1 (data in): done. The collector has saved both VBB feeds since 1 November 2026, and any day can be replayed through Kafka into Postgres and Grafana.
-- Phase 2 (prediction): the model beats the feed's own forecast at every horizon, and over all rows its probabilities are within 2 points of how often connections held. On S-Bahn and U-Bahn connections alone they are up to 4 points too low in the middle. A final test on two weeks I haven't looked at (8 to 21 December) runs from 23 December.
+- Phase 2 (prediction): the model beats the feed's own forecast at every horizon, by 4% to 5% once the forecast is turned into a probability too, and over all rows its probabilities are within 2 points of how often connections held. On S-Bahn and U-Bahn connections alone they are up to 4 points too low in the middle. A final test on two weeks I haven't looked at (8 to 21 December) runs from 23 December.
 - Phase 3 (product): in progress. The alert engine scores watched connections from live data at 20, 10 and 5 minutes, alerts with the rule from [0022](docs/experiments/0022-hold-rule.md) and logs every score, alert and outcome. It has a Docker image and a nightly history build. I checked it against a November day, but it is not deployed yet, and there is no rider page yet.
 - Phase 4 (extras): not started.
 
 ## What the model does
 
-For a connection from trip A to trip B, the model gives the probability that B leaves at least the rider's walk time after A arrives. It predicts at the first moment, 5, 10 or 20 minutes before A arrives, at which the feed itself puts A that close. The baseline is the feed's own answer at that moment: yes if its forecast leaves enough time, no if not.
+For a connection from trip A to trip B, the model gives the probability that B leaves at least the rider's walk time after A arrives. It predicts at the first moment, 5, 10 or 20 minutes before A arrives, at which the feed itself puts A that close. There are two baselines at that moment. One is the feed's own answer: yes if its forecast leaves enough time, no if not. The other is the feed table: how often connections with the same time left over in the forecast and the same modes held in the training week.
 
-On twelve test days ([0018](docs/experiments/0018-walk-time.md), at the listed walk time), lower is better:
+Brier scores on twelve test days at the listed walk time ([0018](docs/experiments/0018-walk-time.md), [0023](docs/experiments/0023-fair-feed-baseline.md)), lower is better:
 
-- 5 minutes before: Brier score 0.0569 for the model, 0.0732 for the feed
-- 10 minutes before: 0.0628 against 0.0822
-- 20 minutes before: 0.0711 against 0.0950
+| Minutes before | Model | Feed table | Feed, yes or no |
+| --- | --- | --- | --- |
+| 5 | 0.0569 | 0.0591 | 0.0732 |
+| 10 | 0.0628 | 0.0656 | 0.0822 |
+| 20 | 0.0711 | 0.0746 | 0.0950 |
 
-On S-Bahn and U-Bahn connections alone ([0019](docs/experiments/0019-rail-and-mode-pairs.md), at the listed 180 seconds), it's 0.0336 against 0.0456 at 5 minutes, a gain of 26%.
+So the model is 4% to 5% better than the feed table. It's 22% to 25% better than the yes or no, but most of that is only the step to a probability, which a lookup table can do too. I reported only the larger number until 22 December. On S-Bahn and U-Bahn connections alone, at the listed 180 seconds, the model is 5% better than the table.
 
-As a warning, the gain is smaller. Say a missed connection without a warning costs 3 and a needless warning costs 1, so the model warns below 0.75. Against the feed with the best safety margin for that cost, chosen on the training days, the model's cost is 9% to 10% lower at every horizon and on every test day, mostly because it gives a third fewer needless warnings ([0020](docs/experiments/0020-decision-value.md)). At a cost of 1, warning below 0.5, it's only 1% to 2% better than the feed. The cost ratio is my assumption, so 0020 reports 1, 3 and 9.
+As a warning, say a missed connection without a warning costs 3 and a needless warning costs 1, so the model warns below 0.75. Against the feed with the best safety margin for that cost, chosen on the training days, the model's cost is 9% to 10% lower at every horizon and on every test day, mostly because it gives a third fewer needless warnings ([0020](docs/experiments/0020-decision-value.md)). Against the feed table it's 5% to 8% lower. At a cost of 1, warning below 0.5, it's only 1% to 2% better than the feed. The cost ratio is my assumption, so 0020 reports 1, 3 and 9.
 
-A warning can go out at 20, 10 or 5 minutes, but only once. [0022](docs/experiments/0022-hold-rule.md) compared rules for when. The one I chose warns at 20 minutes if the model is below 0.5, at 10 if it's below 0.75 at both 20 and 10, and otherwise at 5 if it's below 0.75. It costs 1.4% more than warning only at 5 minutes, but a rider who misses the connection hears about it 9.9 minutes ahead on average instead of 4.0. Under this rule the model's cost is still 9.2% below the buffered feed.
+A warning can go out at 20, 10 or 5 minutes, but only once. [0022](docs/experiments/0022-hold-rule.md) compared rules for when. The one I chose warns at 20 minutes if the model is below 0.5, at 10 if it's below 0.75 at both 20 and 10, and otherwise at 5 if it's below 0.75. It costs 1.4% more than warning only at 5 minutes, but a rider who misses the connection hears about it 9.9 minutes ahead on average instead of 4.0. Under this rule the model's cost is still 9.2% below the buffered feed and 5.1% below the feed table.
 
-The model is better on every test day at every horizon. Over all rows its probabilities are within 2 points of how often connections held, for example 85.7% predicted against 84.8% held in the 0.8 group. In [0017](docs/experiments/0017-live-horizon.md), on Saturdays and Sundays some groups were up to 5 points out. The lead holds whatever walk time the rider needs: at 120, 180 and 300 seconds the model is 19% to 24% better than the feed at 5 minutes ([0018](docs/experiments/0018-walk-time.md)).
+The model is better than both baselines on every test day at every horizon. Over all rows its probabilities are within 2 points of how often connections held, for example 85.7% predicted against 84.8% held in the 0.8 group. In [0017](docs/experiments/0017-live-horizon.md), on Saturdays and Sundays some groups were up to 5 points out. The lead holds whatever walk time the rider needs: at 120, 180 and 300 seconds the model is 3% to 4% better than the table at 5 minutes.
 
 Two limits to keep in mind. A connection "held" if B's last reported departure was at least the walk time after A's last reported arrival. Those times come from the feed too, and in [0002](docs/experiments/0002-settled-stops.md) 15% of them still moved by 2 minutes or more after the train left, so the label is the feed's final word, not an independent measurement. And a row is a possible transfer, not a rider: a stop with six bus lines gives many more rows than an S-Bahn platform, so bus to bus is 39% of rows. So I report S-Bahn and U-Bahn on their own next to all rows. The model beats the feed in every pair of modes, but on S-Bahn and U-Bahn its probabilities between 0.4 and 0.8 are 1 to 4 points too low, which is a weak spot I haven't fixed.
 
@@ -68,6 +70,7 @@ Every experiment states its predictions, with a confidence, and is committed bef
 | [0020](docs/experiments/0020-decision-value.md) | What is the model worth as a warning? | 5 of 6 | 9% to 10% lower cost when a miss costs 3; warn below 0.75 |
 | [0021](docs/experiments/0021-final-evaluation.md) | Does it hold on the locked weeks? | runs from 23 December | |
 | [0022](docs/experiments/0022-hold-rule.md) | How long must a warning hold? | 6 of 6 | Warn early only when sure; 9.9 minutes ahead per miss |
+| [0023](docs/experiments/0023-fair-feed-baseline.md) | How much of the lead is the feed as a probability? | no predictions | Most of it; 4% to 5% is left |
 
 ## Run it
 
