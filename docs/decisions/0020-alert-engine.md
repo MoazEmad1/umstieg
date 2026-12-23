@@ -35,3 +35,20 @@ What it can't do yet:
 
 - For about 2% of connections, two trips of the same line with delays are planned to arrive at the same stop in the same minute, mostly S-Bahn. The plan can't tell them apart. In a test on only such connections, the engine took the other trip half of the time, and about one in ten of those scores fell on the other side of 0.75. That's roughly 0.1% of all scores.
 - A cancelled trip is never matched. If B is cancelled, the engine still scores the connection from the plan, as if B were running. For a rider that's the worst mistake it can make, so it has to be fixed before anyone uses this.
+
+## Added on 23 December
+The gap with cancelled trips is closed. The feed has two kinds: the whole trip is marked cancelled, or it runs but skips a stop. The second kind is more common: 24,379 stop times on 18 November, against 12,393 on cancelled trips. The engine now looks at both trips in every snapshot. If A or B is cancelled or skips the stop, and its time hasn't passed yet, the alert goes out without asking the model, and the connection isn't scored any more. The model was trained without such connections, so it can't say anything about them. A rider who already got an alert doesn't get a second one.
+
+Cancellations are sometimes taken back, and an alert can't be. I checked three days from the training week (18, 21 and 23 November). An alert as soon as the feed says so would have been wrong for 10% of the stop times, because the trip ran after all. From 30 minutes ahead it's 5.6%, from 20 minutes 4.1%. The engine waits until 30 minutes before A arrives. I picked that after seeing these numbers, so it's a choice, not a tested prediction.
+
+If a trip is in the feed twice, a copy that runs with a delay counts first, then a cancelled one, then one with only planned times. In the log, a cancelled connection counts as missed, with the reason next to it, so I can leave it out when I compare with the model.
+
+I replayed two stretches of 18 November with 180 connections where A or B was cancelled in the end. 154 got a cancellation alert and 3 already had one from the model. For the other 23, the feed only said so after the train's time had passed. Without this change, 95 of the 120 connections in the afternoon stretch got no alert at all. The 61 random connections I ran next to them still got exactly the dataset's probabilities.
+
+While checking this I found a mistake in the matching from 22 December. The timetable has seconds in most S-Bahn times and half of the U-Bahn times, and the feed drops them for trips that run. I matched the exact time, so a plan taken from the timetable would have found 0.2% of the S-Bahn stops and 49% of the U-Bahn stops. My check couldn't show that, because I had taken the plans from the feed. Trips are now matched by the minute, which finds 99% and 100%. The model learned from the feed's times, so the rider page has to drop the seconds for S-Bahn and U-Bahn too.
+
+What's still open:
+
+- If a cancellation is taken back after the alert, the rider isn't told.
+- If the feed marks a trip as cancelled only after its time has passed, the outcome stays unknown, because the trip may have run.
+- About 3% of the skipped bus stops have another stop at the same station that the bus does serve. The rider gets an alert for those too.

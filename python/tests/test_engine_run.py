@@ -1,8 +1,10 @@
+from datetime import timedelta
+
 import numpy as np
 import polars as pl
 import pytest
 from test_engine_live import dataset, watch
-from test_transfers_build import add_snapshots, at, seed
+from test_transfers_build import DAY, add_snapshots, at, seed
 
 from umstieg.baselines import HORIZONS
 from umstieg.engine.run import ORDER, Engine, decided_at
@@ -101,6 +103,130 @@ def test_a_departure_without_a_delay_leaves_the_outcome_open(engine):
     assert b1["a_arr"] is not None
     assert (b1["b_dep"], b1["held"]) == (None, None)
     assert out.filter(pl.col("watch_id") != ids["B1"])["held"].null_count() == 0
+
+
+def relate(db, trip_id, when, value):
+    db.execute(
+        "INSERT INTO rt_trip_change (source, trip_id, service_date, fetched_at, snapshot_id,"
+        " schedule_relationship) VALUES ('production', %s, %s, %s, 's', %s)",
+        (trip_id, DAY, when, value),
+    )
+    db.execute(
+        "UPDATE rt_trip_latest SET schedule_relationship = %s WHERE trip_id = %s", (value, trip_id)
+    )
+
+
+def stop_change(db, trip_id, when, relationship, planned, delay):
+    leaves = planned if delay is None else planned + timedelta(seconds=delay)
+    db.execute(
+        "INSERT INTO rt_stop_time_change (source, trip_id, service_date, stop_key_from_id,"
+        " stop_key, fetched_at, snapshot_id, stop_id, arrival_time, arrival_delay,"
+        " departure_time, departure_delay, schedule_relationship)"
+        " SELECT source, trip_id, service_date, stop_key_from_id, stop_key, %s, 's', stop_id,"
+        " %s, %s, %s, %s, %s FROM rt_stop_time_latest WHERE trip_id = %s AND stop_sequence = 2",
+        (when, leaves, delay, leaves, delay, relationship, trip_id),
+    )
+    db.execute(
+        "UPDATE rt_stop_time_latest SET schedule_relationship = %s"
+        " WHERE trip_id = %s AND stop_sequence = 2",
+        (relationship, trip_id),
+    )
+
+
+def about(db, w):
+    alert = db.execute(
+        "SELECT rule, minutes, p, fetched_at FROM engine.alert WHERE watch_id = %s", (w,)
+    ).fetchall()
+    scores = db.execute(
+        "SELECT minutes FROM engine.score WHERE watch_id = %s ORDER BY 1 DESC", (w,)
+    ).fetchall()
+    outcome = db.execute(
+        "SELECT a_off, b_off, held FROM engine.outcome WHERE watch_id = %s", (w,)
+    ).fetchone()
+    return alert, [m for (m,) in scores], outcome
+
+
+def test_alerts_as_soon_as_b_is_cancelled_and_stops_scoring(engine):
+    eng, db, _, ids = engine
+    relate(db, "B3", at("09:32"), "CANCELED")
+
+    eng.run_once()
+
+    alert, scores, outcome = about(db, ids["B3"])
+    assert alert == [("B cancelled", None, None, at("09:32"))]
+    assert scores == []
+    assert outcome == (None, "cancelled", False)
+    assert len(about(db, ids["E2"])[1]) == 3
+
+
+def test_alerts_when_a_skips_the_stop_unless_the_rider_was_told_already(engine):
+    eng, db, _, ids = engine
+    stop_change(db, "A1", at("09:56"), "SKIPPED", at("10:00"), None)
+
+    eng.run_once()
+
+    alert, scores, outcome = about(db, ids["E2"])
+    assert alert == [("A skipped", None, None, at("09:56"))]
+    assert scores == [20, 10]
+    assert outcome == ("skipped", None, False)
+    for b, rule in (("B1", "two in a row"), ("B3", "sure at 20")):
+        alert, scores, outcome = about(db, ids[b])
+        assert [a[0] for a in alert] == [rule]
+        assert scores == [20, 10]
+        assert outcome == ("skipped", None, False)
+
+
+def test_a_cancellation_that_is_taken_back_stays_the_only_alert(engine):
+    eng, db, _, ids = engine
+    relate(db, "B3", at("09:32"), "CANCELED")
+    relate(db, "B3", at("09:35"), "SCHEDULED")
+
+    eng.run_once()
+
+    alert, scores, outcome = about(db, ids["B3"])
+    assert alert == [("B cancelled", None, None, at("09:32"))]
+    assert scores == []
+    assert outcome == (None, None, True)
+
+
+def test_waits_with_a_cancellation_until_30_minutes_before_a(engine):
+    eng, db, _, ids = engine
+    relate(db, "B3", at("09:10"), "CANCELED")
+    stop_change(db, "B1", at("09:10"), "SKIPPED", at("10:03"), None)
+    stop_change(db, "B1", at("09:20"), "SCHEDULED", at("10:03"), 30)
+
+    eng.run_once()
+
+    assert about(db, ids["B3"])[0] == [("B cancelled", None, None, at("09:30"))]
+    alert, scores, _ = about(db, ids["B1"])
+    assert [a[0] for a in alert] == ["two in a row"]
+    assert scores == [20, 10, 5]
+
+
+def test_a_cancellation_after_the_departure_is_no_alert(engine):
+    eng, db, _, ids = engine
+    relate(db, "B3", at("10:12"), "CANCELED")
+
+    eng.run_once()
+
+    alert, scores, outcome = about(db, ids["B3"])
+    assert [a[0] for a in alert] == ["sure at 20"]
+    assert scores == [20, 10, 5]
+    assert outcome == (None, "cancelled", None)
+
+
+def test_a_late_train_can_still_be_cancelled_after_its_planned_time(engine):
+    eng, db, _, ids = engine
+    stop_change(db, "B3", at("09:50"), "SCHEDULED", at("10:08"), 300)
+    relate(db, "B3", at("10:12"), "CANCELED")
+
+    eng.run_once()
+
+    seen = db.execute(
+        "SELECT cancelled_at FROM engine.watch WHERE watch_id = %s", (ids["B3"],)
+    ).fetchone()
+    assert seen == (at("10:12"),)
+    assert about(db, ids["B3"])[2] == (None, "cancelled", False)
 
 
 def test_running_again_changes_nothing(engine):

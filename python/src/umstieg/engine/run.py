@@ -10,6 +10,7 @@ import polars as pl
 from umstieg.baselines import HORIZONS
 from umstieg.engine import model as engine_model
 from umstieg.engine.live import (
+    cancelled,
     due,
     frame,
     history_for,
@@ -112,7 +113,19 @@ class Engine:
                     "SELECT watch_id FROM engine.alert WHERE watch_id = ANY(%s)", (open_ids,)
                 ).fetchall()
             }
-            todo = due(inputs, fetched_at, {(w, h) for w, hs in p.items() for h in hs})
+            gone = cancelled(inputs, fetched_at)
+            for w, rule in gone.items():
+                self.conn.execute(
+                    "UPDATE engine.watch SET cancelled_at = %s WHERE watch_id = %s", (fetched_at, w)
+                )
+                if w not in alerted:
+                    self.alert(w, (None, rule), None, snapshot_id, fetched_at)
+                    alerted.add(w)
+                    counts["alerts"] += 1
+            running = inputs.filter(
+                pl.col("cancelled_at").is_null() & ~pl.col("watch_id").is_in(list(gone))
+            )
+            todo = due(running, fetched_at, {(w, h) for w, hs in p.items() for h in hs})
             rows = frame(inputs)
             for h in ORDER:
                 ids = [w for w, m in todo if m == h]
@@ -188,12 +201,16 @@ class Engine:
         ids = [w for w, end in ends.iter_rows() if end is not None and end + SETTLE <= fetched_at]
         if not ids:
             return 0
-        listed = dict(inputs.select("watch_id", "min_transfer_time").iter_rows())
+        rows = {r["watch_id"]: r for r in inputs.iter_rows(named=True)}
         for w in ids:
+            listed, a_off, b_off = (rows[w][c] for c in ("min_transfer_time", "a_off", "b_off"))
             self.conn.execute(
-                "INSERT INTO engine.outcome (watch_id, a_arr, b_dep, held)"
-                " SELECT w.watch_id, t.a_arr, t.b_dep,"
-                "        t.b_dep - t.a_arr >= make_interval(secs => coalesce(w.walk_seconds, %s))"
+                "INSERT INTO engine.outcome (watch_id, a_arr, b_dep, a_off, b_off, held)"
+                " SELECT w.watch_id, t.a_arr, t.b_dep, o.a_off, o.b_off,"
+                "        CASE WHEN o.a_off IS NULL AND o.b_off IS NULL"
+                "             THEN t.b_dep - t.a_arr"
+                "                  >= make_interval(secs => coalesce(w.walk_seconds, %s))"
+                "             WHEN w.cancelled_at IS NOT NULL THEN false END"
                 " FROM engine.watch w"
                 " LEFT JOIN rt_stop_time_latest a ON a.source = 'production'"
                 "  AND a.trip_id = w.a_trip_id AND a.service_date = w.a_service_date"
@@ -201,11 +218,14 @@ class Engine:
                 " LEFT JOIN rt_stop_time_latest b ON b.source = 'production'"
                 "  AND b.trip_id = w.b_trip_id AND b.service_date = w.b_service_date"
                 "  AND b.stop_key_from_id = w.b_stop_key_from_id AND b.stop_key = w.b_stop_key"
+                " CROSS JOIN (SELECT %s::text AS a_off, %s::text AS b_off) o"
                 " CROSS JOIN LATERAL (SELECT"
-                "   CASE WHEN a.arrival_delay IS NOT NULL THEN a.arrival_time END AS a_arr,"
-                "   CASE WHEN b.departure_delay IS NOT NULL THEN b.departure_time END AS b_dep) t"
+                "   CASE WHEN a.arrival_delay IS NOT NULL AND o.a_off IS NULL"
+                "        THEN a.arrival_time END AS a_arr,"
+                "   CASE WHEN b.departure_delay IS NOT NULL AND o.b_off IS NULL"
+                "        THEN b.departure_time END AS b_dep) t"
                 " WHERE w.watch_id = %s",
-                (listed.get(w) or 180, w),
+                (listed or 180, a_off, b_off, w),
             )
             self.conn.execute(
                 "UPDATE engine.watch SET done_at = %s WHERE watch_id = %s", (fetched_at, w)

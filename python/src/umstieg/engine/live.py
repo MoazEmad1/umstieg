@@ -32,7 +32,15 @@ SCHEMA = {
     "b_dep_plan": pl.Datetime("us", "UTC"),
     "a_fc": pl.Datetime("us", "UTC"),
     "b_fc": pl.Datetime("us", "UTC"),
+    "a_off": pl.String,
+    "b_off": pl.String,
+    "a_last": pl.Datetime("us", "UTC"),
+    "b_last": pl.Datetime("us", "UTC"),
+    "cancelled_at": pl.Datetime("us", "UTC"),
 }
+
+
+CANCEL_FROM = timedelta(minutes=30)
 
 
 def link(conn, watch_ids: list[int]) -> None:
@@ -45,7 +53,7 @@ def read_inputs(conn, watch_ids: list[int], fetched_at: datetime) -> pl.DataFram
         cur.execute(SQL, {"watch_ids": watch_ids, "fetched_at": fetched_at})
         names = [c.name for c in cur.description]
         rows = cur.fetchall()
-    return pl.DataFrame(rows, schema=names, orient="row").cast(SCHEMA)
+    return pl.DataFrame(rows, schema=names, orient="row", infer_schema_length=None).cast(SCHEMA)
 
 
 def a_value() -> pl.Expr:
@@ -58,6 +66,18 @@ def due(inputs: pl.DataFrame, fetched_at: datetime, scored: set) -> list[tuple[i
         for h in HORIZONS:
             if (watch_id, h) not in scored and value - timedelta(minutes=h) <= fetched_at:
                 out.append((watch_id, h))
+    return out
+
+
+def cancelled(inputs: pl.DataFrame, fetched_at: datetime) -> dict[int, str]:
+    out = {}
+    for r in inputs.with_columns(a=a_value()).iter_rows(named=True):
+        if r["cancelled_at"] or r["a"] - CANCEL_FROM > fetched_at:
+            continue
+        for side in ("a", "b"):
+            if r[f"{side}_off"] and r[f"{side}_last"] > fetched_at:
+                out[r["watch_id"]] = f"{side.upper()} {r[f'{side}_off']}"
+                break
     return out
 
 

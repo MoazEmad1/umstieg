@@ -29,7 +29,10 @@ SELECT w.watch_id, w.walk_seconds,
        coalesce(s.listed, CASE WHEN s.from_station = s.to_station THEN 180 END) AS min_transfer_time,
        s.listed IS NOT NULL AS walk_from_timetable,
        p.a_arr_plan, p.b_dep_plan,
-       fa.value AS a_fc, fb.value AS b_fc
+       fa.value AS a_fc, fb.value AS b_fc,
+       oa.state AS a_off, ob.state AS b_off,
+       coalesce(la.value, p.a_arr_plan) AS a_last, coalesce(lb.value, p.b_dep_plan) AS b_last,
+       w.cancelled_at
 FROM w
 JOIN plan p ON p.watch_id = w.watch_id
 JOIN station s ON s.watch_id = w.watch_id
@@ -48,17 +51,53 @@ LEFT JOIN LATERAL (
   FROM gtfs_route r WHERE r.route_id = p.b_route_id ORDER BY r.feed_id DESC LIMIT 1
 ) bm ON true
 LEFT JOIN LATERAL (
-  SELECT coalesce(x.arrival_time, x.departure_time) AS value FROM rt_stop_time_change x
+  SELECT coalesce(x.arrival_time, x.departure_time) AS value, x.schedule_relationship AS relationship
+  FROM rt_stop_time_change x
   WHERE x.source = 'production' AND x.trip_id = w.a_trip_id AND x.service_date = w.a_service_date
     AND x.stop_key_from_id = w.a_stop_key_from_id AND x.stop_key = w.a_stop_key
     AND x.fetched_at <= %(fetched_at)s
   ORDER BY x.fetched_at DESC LIMIT 1
 ) fa ON true
 LEFT JOIN LATERAL (
-  SELECT coalesce(x.departure_time, x.arrival_time) AS value FROM rt_stop_time_change x
+  SELECT coalesce(x.departure_time, x.arrival_time) AS value, x.schedule_relationship AS relationship
+  FROM rt_stop_time_change x
   WHERE x.source = 'production' AND x.trip_id = w.b_trip_id AND x.service_date = w.b_service_date
     AND x.stop_key_from_id = w.b_stop_key_from_id AND x.stop_key = w.b_stop_key
     AND x.fetched_at <= %(fetched_at)s
   ORDER BY x.fetched_at DESC LIMIT 1
 ) fb ON true
+LEFT JOIN LATERAL (
+  SELECT CASE
+    WHEN (SELECT x.schedule_relationship FROM rt_trip_change x
+          WHERE x.source = 'production' AND x.trip_id = w.a_trip_id AND x.service_date = w.a_service_date
+            AND x.fetched_at <= %(fetched_at)s
+          ORDER BY x.fetched_at DESC LIMIT 1) = 'CANCELED' THEN 'cancelled'
+    WHEN fa.relationship = 'SKIPPED' THEN 'skipped'
+  END AS state
+) oa ON true
+LEFT JOIN LATERAL (
+  SELECT coalesce(x.arrival_time, x.departure_time) AS value FROM rt_stop_time_change x
+  WHERE oa.state IS NOT NULL
+    AND x.source = 'production' AND x.trip_id = w.a_trip_id AND x.service_date = w.a_service_date
+    AND x.stop_key_from_id = w.a_stop_key_from_id AND x.stop_key = w.a_stop_key
+    AND x.fetched_at <= %(fetched_at)s AND x.arrival_delay IS NOT NULL
+  ORDER BY x.fetched_at DESC LIMIT 1
+) la ON true
+LEFT JOIN LATERAL (
+  SELECT CASE
+    WHEN (SELECT x.schedule_relationship FROM rt_trip_change x
+          WHERE x.source = 'production' AND x.trip_id = w.b_trip_id AND x.service_date = w.b_service_date
+            AND x.fetched_at <= %(fetched_at)s
+          ORDER BY x.fetched_at DESC LIMIT 1) = 'CANCELED' THEN 'cancelled'
+    WHEN fb.relationship = 'SKIPPED' THEN 'skipped'
+  END AS state
+) ob ON true
+LEFT JOIN LATERAL (
+  SELECT coalesce(x.departure_time, x.arrival_time) AS value FROM rt_stop_time_change x
+  WHERE ob.state IS NOT NULL
+    AND x.source = 'production' AND x.trip_id = w.b_trip_id AND x.service_date = w.b_service_date
+    AND x.stop_key_from_id = w.b_stop_key_from_id AND x.stop_key = w.b_stop_key
+    AND x.fetched_at <= %(fetched_at)s AND x.departure_delay IS NOT NULL
+  ORDER BY x.fetched_at DESC LIMIT 1
+) lb ON true
 ORDER BY w.watch_id;

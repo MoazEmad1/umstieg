@@ -88,4 +88,18 @@ class SchemaMigrationTest {
         assertThatThrownBy(() -> jdbc.update("INSERT INTO engine.outbox (watch_id, payload) VALUES (?, '{}')", watch))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
+
+    @Test
+    void allowsACancellationAlertWithoutAScore() {
+        long watch = jdbc.queryForObject("""
+                INSERT INTO engine.watch (a_route_id, a_stop_id, a_arr_plan, b_route_id, b_stop_id, b_dep_plan, b_last_stop_id)
+                VALUES ('r1', 's1', '2026-11-18T08:10:00Z', 'r2', 's2', '2026-11-18T08:15:00Z', 's9')
+                RETURNING watch_id""", Long.class);
+        String alert = """
+                INSERT INTO engine.alert (watch_id, minutes, rule, p, snapshot_id, fetched_at)
+                VALUES (?, NULL, 'B cancelled', ?, 'x', '2026-11-18T08:00:00Z')""";
+
+        assertThatThrownBy(() -> jdbc.update(alert, watch, 0.4)).isInstanceOf(DataIntegrityViolationException.class);
+        jdbc.update(alert, watch, null);
+    }
 }

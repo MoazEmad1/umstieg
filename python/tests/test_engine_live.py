@@ -121,6 +121,30 @@ def test_a_rider_walk_replaces_the_listed_one(scenario):
     assert row["slack"] == b1["slack"] + 120 - 300
 
 
+def skip(conn, trip_id: str) -> None:
+    conn.execute(
+        "UPDATE rt_stop_time_latest SET schedule_relationship = 'SKIPPED' WHERE trip_id = %s",
+        (trip_id,),
+    )
+
+
+def test_reads_values_that_first_appear_after_a_hundred_rows(scenario):
+    db, rows, _ = scenario
+    b1 = rows.filter(pl.col("b_trip_id") == "B1").row(0, named=True)
+    nowhere = b1 | {"a_route_id": "nowhere", "b_route_id": "nowhere"}
+    ids = [watch(db, nowhere) for _ in range(101)] + [watch(db, b1, walk=300)]
+    db.execute(
+        "INSERT INTO rt_trip_change (source, trip_id, service_date, fetched_at, snapshot_id,"
+        " schedule_relationship) VALUES ('production', 'B1', %s, %s, 's', 'CANCELED')",
+        (DAY, at("09:30")),
+    )
+    link(db, ids)
+
+    last = read_inputs(db, ids, at("09:45")).row(-1, named=True)
+
+    assert (last["b_off"], last["walk_seconds"]) == ("cancelled", 300)
+
+
 def linked(conn, w: int) -> tuple:
     return conn.execute(
         "SELECT a_trip_id, b_trip_id FROM engine.watch WHERE watch_id = %s", (w,)
@@ -136,7 +160,7 @@ def test_links_the_planned_trips(scenario):
 def test_scores_from_the_plan_until_the_trip_is_in_the_feed(scenario):
     db, rows, _ = scenario
     b1 = rows.filter(pl.col("b_trip_id") == "B1").row(0, named=True)
-    plan = b1["b_dep_plan"] + timedelta(seconds=30)
+    plan = b1["b_dep_plan"] + timedelta(minutes=1)
     w = watch(db, b1 | {"b_dep_plan": plan})
     link(db, [w])
 
@@ -153,7 +177,7 @@ def test_scores_from_the_plan_until_the_trip_is_in_the_feed(scenario):
 def test_links_a_trip_that_has_no_delay_yet(scenario):
     db, rows, _ = scenario
     b1 = rows.filter(pl.col("b_trip_id") == "B1").row(0, named=True)
-    plan = b1["b_dep_plan"] + timedelta(seconds=30)
+    plan = b1["b_dep_plan"] + timedelta(minutes=1)
     add_trip(db, "B1-new", b1["b_route_id"], [(b1["to_stop_id"], None, None, plan, None)])
     w = watch(db, b1 | {"b_dep_plan": plan})
 
@@ -165,7 +189,7 @@ def test_links_a_trip_that_has_no_delay_yet(scenario):
 def test_prefers_the_copy_of_a_trip_that_has_a_delay(scenario):
     db, rows, _ = scenario
     b1 = rows.filter(pl.col("b_trip_id") == "B1").row(0, named=True)
-    plan = b1["b_dep_plan"] + timedelta(seconds=30)
+    plan = b1["b_dep_plan"] + timedelta(minutes=1)
     for trip, delay in (("0-plan-only", None), ("1-live", 60)):
         add_trip(db, trip, b1["b_route_id"], [(b1["to_stop_id"], None, None, plan, delay)])
     w = watch(db, b1 | {"b_dep_plan": plan})
@@ -178,7 +202,7 @@ def test_prefers_the_copy_of_a_trip_that_has_a_delay(scenario):
 def test_moves_to_a_copy_with_a_delay_and_stays_there(scenario):
     db, rows, _ = scenario
     b1 = rows.filter(pl.col("b_trip_id") == "B1").row(0, named=True)
-    plan = b1["b_dep_plan"] + timedelta(seconds=30)
+    plan = b1["b_dep_plan"] + timedelta(minutes=1)
     stop = b1["to_stop_id"]
     add_trip(db, "0-plan-only", b1["b_route_id"], [(stop, None, None, plan, None)])
     w = watch(db, b1 | {"b_dep_plan": plan})
@@ -198,13 +222,29 @@ def test_moves_to_a_copy_with_a_delay_and_stays_there(scenario):
     assert linked(db, w) == ("A1", "1-live")
 
 
-def test_links_neither_a_cancelled_trip_nor_one_to_another_last_stop(scenario):
+def test_links_by_the_minute_because_the_feed_drops_the_seconds(scenario):
     db, rows, _ = scenario
     b1 = rows.filter(pl.col("b_trip_id") == "B1").row(0, named=True)
-    plan = b1["b_dep_plan"] + timedelta(seconds=30)
+    w = watch(
+        db,
+        b1
+        | {
+            "a_arr_plan": b1["a_arr_plan"] + timedelta(seconds=24),
+            "b_dep_plan": b1["b_dep_plan"] + timedelta(seconds=54),
+        },
+    )
+
+    link(db, [w])
+
+    assert linked(db, w) == ("A1", "B1")
+
+
+def test_links_the_trip_that_goes_to_the_right_last_stop(scenario):
+    db, rows, _ = scenario
+    b1 = rows.filter(pl.col("b_trip_id") == "B1").row(0, named=True)
+    plan = b1["b_dep_plan"] + timedelta(minutes=1)
     here = (b1["to_stop_id"], None, None, plan, 0)
     end = at("12:30")
-    add_trip(db, "0-cancelled", b1["b_route_id"], [here], cancelled=True)
     add_trip(db, "1-elsewhere", b1["b_route_id"], [here, ("elsewhere", end, 0, None, None)])
     add_trip(db, "2-right", b1["b_route_id"], [here, (b1["b_last_stop_id"], end, 0, None, None)])
     w = watch(db, b1 | {"b_dep_plan": plan})
@@ -212,6 +252,42 @@ def test_links_neither_a_cancelled_trip_nor_one_to_another_last_stop(scenario):
     link(db, [w])
 
     assert linked(db, w) == ("A1", "2-right")
+
+
+@pytest.mark.parametrize("off", ["cancelled", "skipped"])
+def test_a_running_copy_beats_a_cancelled_one_and_that_beats_a_planned_one(scenario, off):
+    db, rows, _ = scenario
+    b1 = rows.filter(pl.col("b_trip_id") == "B1").row(0, named=True)
+    plan = b1["b_dep_plan"] + timedelta(minutes=1)
+    here = (b1["to_stop_id"], None, None, plan, None)
+    add_trip(db, "0-plan-only", b1["b_route_id"], [here])
+    w = watch(db, b1 | {"b_dep_plan": plan})
+    link(db, [w])
+    assert linked(db, w) == ("A1", "0-plan-only")
+
+    add_trip(db, "1-off", b1["b_route_id"], [here], cancelled=off == "cancelled")
+    if off == "skipped":
+        skip(db, "1-off")
+    link(db, [w])
+    assert linked(db, w) == ("A1", "1-off")
+
+    add_trip(db, "2-live", b1["b_route_id"], [(*here[:4], 60)])
+    link(db, [w])
+    assert linked(db, w) == ("A1", "2-live")
+
+
+def test_leaves_a_trip_that_gets_cancelled_for_a_running_copy(scenario):
+    db, rows, ids = scenario
+    b1 = rows.filter(pl.col("b_trip_id") == "B1").row(0, named=True)
+    db.execute("UPDATE rt_trip_latest SET schedule_relationship = 'CANCELED' WHERE trip_id = 'B1'")
+    link(db, [ids["B1"]])
+    assert linked(db, ids["B1"]) == ("A1", "B1")
+
+    here = (b1["to_stop_id"], None, None, b1["b_dep_plan"], 0)
+    end = (b1["b_last_stop_id"], at("12:30"), 0, None, None)
+    add_trip(db, "B1-again", b1["b_route_id"], [here, end])
+    link(db, [ids["B1"]])
+    assert linked(db, ids["B1"]) == ("A1", "B1-again")
 
 
 def test_history_for_skips_days_that_are_not_built(tmp_path):
