@@ -1,6 +1,6 @@
 # Final test set
 
-Status: locked 2026-12-07, before any of these days were collected.
+Status: locked 2026-12-07, before any of these days were collected. Evaluated once, on 2026-12-24, in [0021](experiments/0021-final-evaluation.md).
 
 ## Why
 

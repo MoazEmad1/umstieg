@@ -1,6 +1,6 @@
 # 0021: Final evaluation on the locked weeks
 
-Status: predictions written 2026-12-14, before writing any code and before loading any day from 3 December on.
+Status: predictions written 2026-12-14, before writing any code and before loading any day from 3 December on. Results added 2026-12-24.
 
 ## Why
 
@@ -134,3 +134,94 @@ Written now so the result can't move it.
 A make target loads the model's training rows, fits the walk model, picks the buffers on the training days, scores the fourteen days and writes everything to `docs/experiments/0021/output.txt`, with per-day tables in `docs/experiments/0021/days.csv`. It reuses the code from 0018 to 0020; the new parts are the week split, the history levels and the gap report, with tests on small hand-made tables. The code check runs on a training day. I commit the code before loading anything from 8 December on, and the build and the evaluation run once, from that commit.
 
 If a prediction is wrong, I write down why I think it was, and I don't change the thresholds.
+
+## Results
+
+I ran the evaluation once, on 24 December, from commit 7b85b5d. It took six hours. Everything is in [0021/output.txt](0021/output.txt), with the per-day counts in [0021/days.csv](0021/days.csv).
+
+The model holds up. It beats the feed and the feed table on all fourteen days at every horizon, at every walk time and on rail. The lead over the table is smaller than in November. On weekdays all of that drop comes after the timetable change: 3.8% in November, 3.9% in the days before it and 2.8% after.
+
+Brier score, lower is better, with the 95% interval of table minus model from 10,000 draws of the days:
+
+| Rows | Minutes | Feed, yes or no | Feed table | Model | Model over table | Interval | In November |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| all, listed walk | 5 | 0.0751 | 0.0610 | 0.0591 | 3.1% | 0.0016 to 0.0022 | 3.7% |
+| all, listed walk | 10 | 0.0843 | 0.0676 | 0.0652 | 3.5% | 0.0020 to 0.0028 | 4.3% |
+| all, listed walk | 20 | 0.0974 | 0.0769 | 0.0739 | 3.9% | 0.0025 to 0.0035 | 4.8% |
+| rail, 180 s | 5 | 0.0443 | 0.0359 | 0.0346 | 3.6% | 0.0011 to 0.0015 | 4.9% |
+| rail, 180 s | 10 | 0.0488 | 0.0400 | 0.0386 | 3.6% | 0.0012 to 0.0017 | 5.1% |
+| rail, 180 s | 20 | 0.0544 | 0.0452 | 0.0437 | 3.5% | 0.0012 to 0.0020 | 5.3% |
+
+**P1. Right.** The model's Brier score is 21.3%, 22.7% and 24.1% lower than the feed's yes or no at 5, 10 and 20 minutes, all intervals above zero.
+
+**P2. Right.** 21.3% at 5 minutes, inside 17% to 27%. In November it was 22%.
+
+**P3. Right.** At 5 minutes the largest gap over all rows is 2.1 points, in the 0.5 group. The prediction was only about 5 minutes, though. At 10 minutes the 0.1 group is 3.6 points off. At 20 minutes all four groups below 0.4 are 3.0 to 3.9 points off. In all of them connections held more often than the model said.
+
+**P4. Right.** On the four weekend days the 0.6 group is 4.8 points off at 5 minutes. On the two Sundays alone it's 6.4.
+
+**P5. Right.** 22.0% better than the feed's yes or no on rail, inside 18% to 34%. In November it was 26%.
+
+**P6. Right.** On rail the groups from 0.4 to 0.8 held 4.7, 4.7, 4.4, 3.5 and 1.8 points more often than the model said. It gets worse further ahead: at 20 minutes the 0.4 group is 9.0 points off, 45% predicted against 54% held.
+
+**P7. Right.** When a miss costs 3, the model costs 8.5%, 8.1% and 8.7% less than the buffered feed at 5, 10 and 20 minutes, on all fourteen days.
+
+**P8. Right.** The gain over the yes or no on weekdays is 23.4% before the timetable change and 21.4% after, 2.0 points less.
+
+**P9. Right.** All nine intervals at 120, 180 and 300 seconds are above zero. The gains go from 18.6% to 26.9%.
+
+**P10. Right.** With the alert rule from 0022 the model costs 180.2 per 1,000 connections and the buffered feed 197.1, 8.6% less (interval 15.2 to 18.9 per 1,000).
+
+**P11. Right.** All six intervals in the table above are above zero.
+
+**P12. Right.** 3.1% at 5 minutes, inside 2.5% to 4.5%.
+
+**P13. Right.** With the alert rule the feed table costs 187.6, so the model is 3.9% below it (5.9 to 8.8 per 1,000). In November it was 5.1%.
+
+**P14. Wrong.** On weekdays the lead over the table is 3.9% before the change and 2.8% after, 1.15 points less, where I allowed 1.
+
+Thirteen of fourteen right, at confidences from 55% to 90%, where I'd expect about ten.
+
+## Why the lead over the table dropped
+
+It isn't the mix of weekdays. Tuesday, Wednesday, Thursday and Friday all lost about a point from one week to the next: 4.2% to 3.0%, 4.1% to 3.2%, 4.1% to 3.1% and 3.3% to 2.2%. It also didn't recover as new history built up, which I expected. The share of rows with history for the same kind of day was back at 91% on Friday 18 December, and that day has the smallest lead of all.
+
+After seeing this I looked closer, so what follows wasn't predicted. I took 400,000 random rows of each weekday at 5 minutes and split them by their history ([0021/followup.py](0021/followup.py), output in [0021/followup.txt](0021/followup.txt)):
+
+| Rows | Share before | Share after | Lead before | Lead after |
+| --- | --- | --- | --- | --- |
+| history, same planned gap | 89.7% | 83.9% | 4.2% | 3.0% |
+| history, planned gap moved by a minute or more | 2.1% | 4.0% | 3.7% | 2.7% |
+| no history for this kind of day | 8.3% | 12.1% | 1.0% | 0.9% |
+
+Both effects I had in mind are there: more connections without history, and more whose planned gap moved. But they're small. Most of the drop is on connections that kept their history and their planned gap.
+
+There, history itself says less. I left the model out and only checked how much the past week's share adds to the feed table. It lowers the table's error by 1.9% to 2.5% on the days before the change and by 1.0% to 1.9% after. So an older model can't be the whole reason. I don't know why the past week says less about these days. It could be the new timetable or just those days: I only have four weekdays before the change and six after.
+
+## The data
+
+- **Rows.** 27.3 million at 5 minutes. 11.4% of connections were missed, 5.9% on rail.
+- **Gaps in the feed.** On 8 December the feed stood still from 14:15 to 18:06, and three hours have less than half their usual rows. On the other days the longest gap was between 41 and 81 minutes, about as in November. I was wrong about the last weekend: the small archives for 19 and 20 December didn't mean long gaps. Those days have 98% and 104% of the rows of a November weekend day.
+- **Fewer rows on weekdays.** Leaving out 8 December, weekdays have 81% to 94% of the November rows, spread over most of the day. The gaps don't explain that and neither does the new timetable's station list: 18 November built with it has almost the same number of rows. I don't know the reason.
+- **Timetable.** No row is without a mode. 41% to 46% of arrivals have no connection, on both sides of the change.
+- **Cancelled trips.** Connections with a cancelled trip have no label and aren't scored. Before the change that's 350 to 1,400 a day. After it there are more, up to 21,040 on 15 December, 0.9% of that day's connections.
+
+Three more things about the run:
+
+- The build of 3 December crashed, before anything was scored. When reading rows in batches, the code guessed column types from the first 100 rows. I fixed it with a test in 7b85b5d. Twelve of the 21 days had been built before the fix. The query didn't change, and all 21 days have the same columns and types.
+- While loading 21 December, Kafka delivered 4,000 records twice. The tables have keys, so no row is in there twice.
+- When I first wrote the code, on 16 December, I checked it on 18 November with a small model and saw the numbers for that day. It's a training day.
+
+As a check on the scoring, I recomputed the feed's Brier scores straight from the built files with separate code, and got the same numbers.
+
+## What follows
+
+By the rules I wrote before the run:
+
+- The README's main numbers are now these fourteen days, with the lead over the feed table first.
+- The model gives the probability at all three horizons, and the engine alerts with the model. It beats the table and the buffered feed with every interval above zero.
+- The lead at 5 minutes is above 2%, so I don't call the table almost the same. But it's 3%, and 2.6% on the last day, so I keep the table as the baseline once the engine runs live.
+- At 10 and 20 minutes some groups over all rows are more than 3 points off. The README says so next to the main numbers. I'm not fixing it on these days.
+- Phase 3 goes on with this model as it is.
+
+The open question for live running is how the lead develops as the model gets older. Retraining needs its own test on new days. If history really says less since the change, retraining alone won't bring all of it back.

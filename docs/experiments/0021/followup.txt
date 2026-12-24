@@ -1,0 +1,33 @@
+400,000 random rows of each weekday at 5 minutes, model 7fbb675
+
+Lead over the feed table per day
+Tue 08 Dec  4.2%
+Wed 09 Dec  4.1%
+Thu 10 Dec  4.2%
+Fri 11 Dec  3.2%
+Mon 14 Dec  2.3%
+Tue 15 Dec  3.0%
+Wed 16 Dec  3.3%
+Thu 17 Dec  3.0%
+Fri 18 Dec  2.1%
+Mon 21 Dec  2.6%
+
+By history, before and after 13 December
+history, planned gap moved       before  rows   2.1%  table 0.0769  model 0.0741  lead  3.7%  points of the total lead 0.09
+history, planned gap moved       after   rows   4.0%  table 0.0726  model 0.0706  lead  2.7%  points of the total lead 0.13
+history, same planned gap        before  rows  89.7%  table 0.0656  model 0.0629  lead  4.2%  points of the total lead 3.74
+history, same planned gap        after   rows  83.9%  table 0.0621  model 0.0602  lead  3.0%  points of the total lead 2.50
+no history for this kind of day  before  rows   8.3%  table 0.0666  model 0.0659  lead  1.0%  points of the total lead 0.09
+no history for this kind of day  after   rows  12.1%  table 0.0649  model 0.0643  lead  0.9%  points of the total lead 0.11
+
+Without the model: what history adds to the table, rows with the same planned gap
+Tue 08 Dec  history adds 2.1%  model lead 4.5%
+Wed 09 Dec  history adds 2.3%  model lead 4.3%
+Thu 10 Dec  history adds 2.5%  model lead 4.4%
+Fri 11 Dec  history adds 1.9%  model lead 3.5%
+Mon 14 Dec  history adds 1.4%  model lead 2.8%
+Tue 15 Dec  history adds 1.5%  model lead 3.4%
+Wed 16 Dec  history adds 1.9%  model lead 3.6%
+Thu 17 Dec  history adds 1.3%  model lead 3.2%
+Fri 18 Dec  history adds 1.5%  model lead 2.2%
+Mon 21 Dec  history adds 1.0%  model lead 2.8%
