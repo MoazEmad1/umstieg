@@ -4,15 +4,12 @@ umstieg estimates how likely a transfer between S-Bahn, U-Bahn, tram and bus in 
 
 In Berlin, a late train often means a missed connection, and you only find out on the platform. umstieg reads live VBB data, learns how delays develop, and will warn riders early when a connection is about to break, with an alternative.
 
-```mermaid
-flowchart LR
-    RT[VBB GTFS-RT feed] --> C[collector] --> A[(raw snapshot archive)]
-    A --> R[rt-publisher] --> K[(Kafka)] --> S[rt-sink] --> P[(Postgres)] --> G[Grafana]
-    GTFS[VBB GTFS timetable] --> L[gtfs-loader] --> P
-    P --> T[transfer dataset] --> M[model]
-    P --> E[alert engine] --> W[(alerts)]
-    M --> E
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/experiments/0021/picture-dark.svg">
+  <img src="docs/experiments/0021/picture-light.svg" alt="Three charts of how often connections held against the predicted probability, 5, 10 and 20 minutes before arrival. The model's points lie close to the line where both are equal. When the feed says a connection won't work, 21%, 24% and 28% held anyway. When it says it will, 93%, 92% and 91% held.">
+</picture>
+
+Each blue dot is a group of predictions, for example all between 80% and 90%. On the dashed line, as many connections held as the model predicted. The feed can only say yes or no, and at 5 minutes 21% of the connections it gives up on still hold. A lookup table on top of the feed's forecast comes nearly as close to the line, so the fair comparison is the one with that table, [below](#what-the-model-does).
 
 **Status**
 - Phase 1 (data in): done. The collector has saved both VBB feeds since 1 November 2026, and any day can be replayed through Kafka into Postgres and Grafana.
@@ -73,6 +70,18 @@ Every experiment states its predictions, with a confidence, and is committed bef
 | [0021](docs/experiments/0021-final-evaluation.md) | Does it hold on the locked weeks? | 13 of 14 | Yes; the lead over the feed table is 3% to 4% |
 | [0022](docs/experiments/0022-hold-rule.md) | How long must a warning hold? | 6 of 6 | Warn early only when sure; 9.9 minutes ahead per miss |
 | [0023](docs/experiments/0023-fair-feed-baseline.md) | How much of the lead is the feed as a probability? | no predictions | Most of it; 4% to 5% is left |
+
+## How the data flows
+
+```mermaid
+flowchart LR
+    RT[VBB GTFS-RT feed] --> C[collector] --> A[(raw snapshot archive)]
+    A --> R[rt-publisher] --> K[(Kafka)] --> S[rt-sink] --> P[(Postgres)] --> G[Grafana]
+    GTFS[VBB GTFS timetable] --> L[gtfs-loader] --> P
+    P --> T[transfer dataset] --> M[model]
+    P --> E[alert engine] --> W[(alerts)]
+    M --> E
+```
 
 ## Run it
 

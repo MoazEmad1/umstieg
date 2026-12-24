@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 402" width="880" height="402" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" role="img">
+<title>How often connections held, against what was predicted</title>
+<rect width="880" height="402" fill="#0d1117"/>
+<text x="16" y="28" font-size="18" fill="#efefef" font-weight="600">How often connections held, against what was predicted</text>
+<text x="16" y="49" font-size="13" fill="#9c9c9c">27 million possible transfers, 8 to 21 December 2026</text>
+<circle cx="22.0" cy="73.0" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<text x="34" y="77.5" font-size="13" fill="#efefef">Model, in steps of 10 points</text>
+<circle cx="236.0" cy="73.0" r="5.5" fill="#e76624" stroke="#0d1117" stroke-width="2"/>
+<text x="248" y="77.5" font-size="13" fill="#efefef">Feed: no (0%) or yes (100%)</text>
+<line x1="446" y1="73" x2="474" y2="73" stroke="#9c9c9c" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="482" y="77.5" font-size="13" fill="#efefef">As many held as predicted</text>
+<text x="60" y="108" font-size="14" fill="#efefef" font-weight="600">5 minutes before arrival</text>
+<line x1="60" y1="346" x2="284" y2="346" stroke="#474747"/>
+<text x="60" y="365" font-size="12" fill="#9c9c9c" text-anchor="middle">0%</text>
+<text x="50" y="350" font-size="12" fill="#9c9c9c" text-anchor="end">0%</text>
+<line x1="60" y1="290" x2="284" y2="290" stroke="#262b33"/>
+<text x="116" y="365" font-size="12" fill="#9c9c9c" text-anchor="middle">25%</text>
+<text x="50" y="294" font-size="12" fill="#9c9c9c" text-anchor="end">25%</text>
+<line x1="60" y1="234" x2="284" y2="234" stroke="#262b33"/>
+<text x="172" y="365" font-size="12" fill="#9c9c9c" text-anchor="middle">50%</text>
+<text x="50" y="238" font-size="12" fill="#9c9c9c" text-anchor="end">50%</text>
+<line x1="60" y1="178" x2="284" y2="178" stroke="#262b33"/>
+<text x="228" y="365" font-size="12" fill="#9c9c9c" text-anchor="middle">75%</text>
+<text x="50" y="182" font-size="12" fill="#9c9c9c" text-anchor="end">75%</text>
+<line x1="60" y1="122" x2="284" y2="122" stroke="#262b33"/>
+<text x="284" y="365" font-size="12" fill="#9c9c9c" text-anchor="middle">100%</text>
+<text x="50" y="126" font-size="12" fill="#9c9c9c" text-anchor="end">100%</text>
+<line x1="60" y1="346" x2="284" y2="122" stroke="#9c9c9c" stroke-width="1.5" stroke-dasharray="6 4"/>
+<circle cx="278.9" cy="128.1" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="252.0" cy="155.5" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="229.0" cy="177.5" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="207.0" cy="197.3" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="184.6" cy="216.7" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="160.4" cy="244.2" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="138.3" cy="266.9" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="115.8" cy="287.5" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="93.1" cy="308.5" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="70.3" cy="334.0" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="284.0" cy="136.7" r="5.5" fill="#e76624" stroke="#0d1117" stroke-width="2"/>
+<text x="293" y="133.656" font-size="13" fill="#efefef" font-weight="600" stroke="#0d1117" stroke-width="4" paint-order="stroke">93%</text>
+<circle cx="60.0" cy="299.0" r="5.5" fill="#e76624" stroke="#0d1117" stroke-width="2"/>
+<text x="69" y="295.985" font-size="13" fill="#efefef" font-weight="600" stroke="#0d1117" stroke-width="4" paint-order="stroke">21%</text>
+<text x="334" y="108" font-size="14" fill="#efefef" font-weight="600">10 minutes before arrival</text>
+<line x1="334" y1="346" x2="558" y2="346" stroke="#474747"/>
+<text x="334" y="365" font-size="12" fill="#9c9c9c" text-anchor="middle">0%</text>
+<line x1="334" y1="290" x2="558" y2="290" stroke="#262b33"/>
+<text x="390" y="365" font-size="12" fill="#9c9c9c" text-anchor="middle">25%</text>
+<line x1="334" y1="234" x2="558" y2="234" stroke="#262b33"/>
+<text x="446" y="365" font-size="12" fill="#9c9c9c" text-anchor="middle">50%</text>
+<line x1="334" y1="178" x2="558" y2="178" stroke="#262b33"/>
+<text x="502" y="365" font-size="12" fill="#9c9c9c" text-anchor="middle">75%</text>
+<line x1="334" y1="122" x2="558" y2="122" stroke="#262b33"/>
+<text x="558" y="365" font-size="12" fill="#9c9c9c" text-anchor="middle">100%</text>
+<line x1="334" y1="346" x2="558" y2="122" stroke="#9c9c9c" stroke-width="1.5" stroke-dasharray="6 4"/>
+<circle cx="552.6" cy="128.6" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="525.9" cy="155.8" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="503.0" cy="177.9" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="481.0" cy="197.7" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="458.5" cy="216.9" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="435.1" cy="241.5" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="412.5" cy="264.3" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="390.0" cy="284.7" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="367.0" cy="305.0" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="344.7" cy="329.6" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="558.0" cy="138.8" r="5.5" fill="#e76624" stroke="#0d1117" stroke-width="2"/>
+<text x="567" y="135.807" font-size="13" fill="#efefef" font-weight="600" stroke="#0d1117" stroke-width="4" paint-order="stroke">92%</text>
+<circle cx="334.0" cy="292.5" r="5.5" fill="#e76624" stroke="#0d1117" stroke-width="2"/>
+<text x="343" y="289.482" font-size="13" fill="#efefef" font-weight="600" stroke="#0d1117" stroke-width="4" paint-order="stroke">24%</text>
+<text x="608" y="108" font-size="14" fill="#efefef" font-weight="600">20 minutes before arrival</text>
+<line x1="608" y1="346" x2="832" y2="346" stroke="#474747"/>
+<text x="608" y="365" font-size="12" fill="#9c9c9c" text-anchor="middle">0%</text>
+<line x1="608" y1="290" x2="832" y2="290" stroke="#262b33"/>
+<text x="664" y="365" font-size="12" fill="#9c9c9c" text-anchor="middle">25%</text>
+<line x1="608" y1="234" x2="832" y2="234" stroke="#262b33"/>
+<text x="720" y="365" font-size="12" fill="#9c9c9c" text-anchor="middle">50%</text>
+<line x1="608" y1="178" x2="832" y2="178" stroke="#262b33"/>
+<text x="776" y="365" font-size="12" fill="#9c9c9c" text-anchor="middle">75%</text>
+<line x1="608" y1="122" x2="832" y2="122" stroke="#262b33"/>
+<text x="832" y="365" font-size="12" fill="#9c9c9c" text-anchor="middle">100%</text>
+<line x1="608" y1="346" x2="832" y2="122" stroke="#9c9c9c" stroke-width="1.5" stroke-dasharray="6 4"/>
+<circle cx="825.8" cy="129.6" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="799.8" cy="156.4" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="776.8" cy="178.5" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="754.6" cy="198.8" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="732.5" cy="217.1" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="709.7" cy="237.6" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="686.6" cy="260.6" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="664.2" cy="282.8" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="640.8" cy="304.4" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="621.6" cy="325.2" r="5.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="832.0" cy="142.3" r="5.5" fill="#e76624" stroke="#0d1117" stroke-width="2"/>
+<text x="841" y="139.31" font-size="13" fill="#efefef" font-weight="600" stroke="#0d1117" stroke-width="4" paint-order="stroke">91%</text>
+<circle cx="608.0" cy="284.4" r="5.5" fill="#e76624" stroke="#0d1117" stroke-width="2"/>
+<text x="617" y="281.366" font-size="13" fill="#efefef" font-weight="600" stroke="#0d1117" stroke-width="4" paint-order="stroke">28%</text>
+<text x="446" y="388" font-size="13" fill="#9c9c9c" text-anchor="middle">Predicted probability</text>
+<text x="0" y="0" font-size="13" fill="#9c9c9c" text-anchor="middle" transform="translate(16 234) rotate(-90)">Connections that held</text>
+</svg>
