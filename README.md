@@ -118,4 +118,6 @@ The collector side (`make collector`, `pack`, `upload`) runs on a small VM that 
 - [Transfer dataset](docs/datasets/transfers.md): what a row is, the label, what goes in
 - [Final test](docs/final-test.md): the two locked weeks and the rules for them
 
-Data: VBB Verkehrsverbund Berlin-Brandenburg GmbH, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+## Licence
+
+The code and docs are under the [Apache License 2.0](LICENSE). The data, including the snapshots in `e2e/fixture`, is from VBB Verkehrsverbund Berlin-Brandenburg GmbH, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). This project is not affiliated with VBB.
