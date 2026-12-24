@@ -1,8 +1,10 @@
 from datetime import UTC, date, datetime, timedelta
 
 import polars as pl
+import pytest
 
-from umstieg.transfers import build_day
+from umstieg import transfers
+from umstieg.transfers import build_day, read_rows
 
 DAY = date(2026, 11, 25)
 X = "de:11000:900000001::1"
@@ -363,3 +365,17 @@ def test_rows_whose_live_moment_is_not_before_the_arrival_are_marked(db):
     assert row["live_at_5"] == at("10:05")
     assert row["live_ok_5"] is False
     assert row["live_ok_10"] is True
+
+
+@pytest.mark.parametrize("batch", [1000, 100])
+def test_reads_a_column_that_starts_empty(db, monkeypatch, batch):
+    monkeypatch.setattr(transfers, "BATCH", batch)
+
+    df = read_rows(
+        db,
+        "SELECT n, CASE WHEN n > 150 THEN timestamptz '2026-11-25 12:00Z' END AS arr"
+        " FROM generate_series(1, 300) n ORDER BY n",
+    )
+
+    assert df["n"].to_list() == list(range(1, 301))
+    assert df["arr"].to_list() == [None] * 150 + [at("12:00")] * 150
