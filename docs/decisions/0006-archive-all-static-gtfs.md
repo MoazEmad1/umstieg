@@ -10,6 +10,7 @@ VBB publishes a new timetable zip about twice a week (65 MB on 2026-10-30). Real
 - Zips are never deleted and are synced to object storage.
 - In Postgres I keep agency, route, stop, trip and calendar data for every version. Only old `stop_times` may be dropped, since they can be reloaded from the zip.
 - Update 2026-11-06: VBB's site now blocks automated downloads (see data-sources.md). Until I have an approved way, I download the zip in a browser and the loader takes it from `data/gtfs/inbox/`. How it's loaded is in 0012.
+- Update 2026-12-25: the zips go to the public dataset from 0011, under `timetables/` (`make gtfs-upload`). Before that, the only copies were on my laptop. I have three versions, not all of them, because I only downloaded a new one when I needed it.
 
 ## Alternatives
 - Keep only the current version: old trip IDs lose their meaning.

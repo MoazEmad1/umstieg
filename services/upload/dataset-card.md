@@ -19,6 +19,10 @@ One archive per source and UTC day, e.g. `production/2026/production-2026-11-01.
 
 Inside the archive, each fetch is `{source}/YYYY/MM/DD/HHMMSS.pb` (the feed body exactly as received, a GTFS-Realtime `FeedMessage`) plus `HHMMSS.json` (fetch time, HTTP status, ETag, size, feed timestamp, entity count, error). A fetch with no new data or an error only has the `.json`. Gaps in the files are gaps in collection, not "no delays".
 
+## Timetables
+
+`timetables/` holds unchanged copies of the timetable zips (GTFS) that VBB publishes at https://unternehmen.vbb.de/gtfs, also CC BY 4.0. The names are the download date and the first 12 characters of the sha256. This is not a complete series: VBB publishes about two versions a week, and only the ones used in umstieg are here.
+
 ## Unpacking
 
 ```bash

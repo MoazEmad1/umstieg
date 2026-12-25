@@ -55,4 +55,27 @@ test ! -e "$work/archive/production/2026/production-2026-10-31.tar.zst" || { ech
 test -d "$work/raw/production/$today" || { echo "FAIL: today's raw files removed"; exit 1; }
 if grep -q "$(date -u +%F)" "$work/hub/log"; then echo "FAIL: today was uploaded"; exit 1; fi
 
+mkdir "$work/gtfs"
+for date in 2026-11-06 2026-11-08; do
+    echo "timetable $date" > "$work/zip"
+    hash="$(sha256sum "$work/zip" | cut -c1-12)"
+    mv "$work/zip" "$work/gtfs/${date}_$hash.zip"
+done
+
+timetables() {
+    PATH="$work/bin:$PATH" HUB="$work/hub" HF_DATASET=test/data HF_TOKEN=x \
+        GTFS_DIR="$work/gtfs" sh "$(dirname "$0")/timetables.sh"
+}
+
+echo broken > "$work/gtfs/2026-11-10_0123456789ab.zip"
+if timetables > /dev/null 2>&1; then echo "FAIL: zip with a wrong hash was accepted"; exit 1; fi
+test ! -e "$work/hub/timetables" || { echo "FAIL: uploaded next to a zip with a wrong hash"; exit 1; }
+rm "$work/gtfs/2026-11-10_0123456789ab.zip"
+
+if CORRUPT=1 timetables > /dev/null 2>&1; then echo "FAIL: corrupt timetable download was accepted"; exit 1; fi
+
+timetables > /dev/null
+test "$(ls "$work/gtfs" | wc -l)" -eq 2 || { echo "FAIL: local timetables changed"; exit 1; }
+diff -r "$work/gtfs" "$work/hub/timetables" || { echo "FAIL: timetables differ"; exit 1; }
+
 echo "upload tests passed"

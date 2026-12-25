@@ -91,6 +91,7 @@ Needs Docker, Java 21 and uv.
 make up     # starts Kafka, Postgres and Grafana on localhost:3000
 make test   # ./gradlew build
 make download DAY=2026-11-25
+make gtfs-download  # timetable zips into data/download/timetables
 make gtfs-load  # loads timetable zips from data/gtfs/inbox
 make sink       # starts the sink
 make replay REPLAY=download/production/2026/production-2026-11-25.tar.zst
@@ -106,6 +107,8 @@ make transfers DAYS=2026-11-25  # builds the transfer rows for a day
 make py-test                    # lint and tests
 make walk                       # reruns 0018 (about 15 hours) into docs/experiments/0018/
 ```
+
+Stations and walk times come from the last timetable loaded. My November days were built with the zip of 8 November and the final evaluation with the one of 16 December, so copy only the zips up to the one you need into the inbox.
 
 Each experiment has its own make target, named in its "How I'll check" section.
 

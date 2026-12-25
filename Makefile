@@ -1,4 +1,4 @@
-.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines model calibration unseen fitting constraints repair uncertainty weekend sharpness recent live walk modes decision hold feed-table final-transfers final engine-model engine engine-image history
+.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load gtfs-upload gtfs-download trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines model calibration unseen fitting constraints repair uncertainty weekend sharpness recent live walk modes decision hold feed-table final-transfers final engine-model engine engine-image history
 
 up: .env
 	docker compose up -d --wait
@@ -135,6 +135,14 @@ e2e: .env
 gtfs-load: .env
 	mkdir -p data/gtfs/inbox
 	docker compose --profile gtfs-load run --rm --build gtfs-loader
+
+gtfs-upload: .env
+	docker compose --profile upload run --rm --build -v ./data/gtfs:/data/gtfs:ro --entrypoint sh upload /opt/upload/timetables.sh
+
+gtfs-download: .env
+	mkdir -p data/download
+	docker compose --profile upload run --rm --build -v ./data/download:/data/download --entrypoint sh upload \
+		-c 'hf download "$$HF_DATASET" --repo-type dataset --include "timetables/*" --local-dir /data/download'
 
 .env:
 	cp .env.example .env
