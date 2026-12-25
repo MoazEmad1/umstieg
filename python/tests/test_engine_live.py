@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import timedelta
 
 import polars as pl
 import pytest
@@ -6,7 +6,7 @@ from test_transfers_build import DAY, add_snapshots, add_trip, at, seed
 
 from umstieg.baselines import CONNECTION, HORIZONS, history_tables, with_history
 from umstieg.decision import subset_view
-from umstieg.engine.live import due, frame, history_for, link, read_inputs, view
+from umstieg.engine.live import due, frame, link, read_inputs, view
 from umstieg.live import live_view
 from umstieg.model import features
 from umstieg.transfers import build_day
@@ -288,10 +288,3 @@ def test_leaves_a_trip_that_gets_cancelled_for_a_running_copy(scenario):
     add_trip(db, "B1-again", b1["b_route_id"], [here, end])
     link(db, [ids["B1"]])
     assert linked(db, ids["B1"]) == ("A1", "B1-again")
-
-
-def test_history_for_skips_days_that_are_not_built(tmp_path):
-    t = history_for(tmp_path, date(2026, 11, 25), 7)
-
-    assert t["base_rate"] is None
-    assert t["kind"].is_empty()

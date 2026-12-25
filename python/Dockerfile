@@ -10,7 +10,7 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY src ./src
 RUN uv sync --locked --no-dev
 ARG COMMIT=unknown
-ENV UMSTIEG_COMMIT=$COMMIT
+ENV UMSTIEG_COMMIT=$COMMIT _RJEM_MALLOC_CONF=dirty_decay_ms:0,muzzy_decay_ms:0
 USER app
 ENTRYPOINT ["/app/.venv/bin/python", "-m"]
 CMD ["umstieg.engine.run"]

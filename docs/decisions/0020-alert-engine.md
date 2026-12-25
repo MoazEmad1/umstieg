@@ -52,3 +52,6 @@ What's still open:
 - If a cancellation is taken back after the alert, the rider isn't told.
 - If the feed marks a trip as cancelled only after its time has passed, the outcome stays unknown, because the trip may have run.
 - About 3% of the skipped bus stops have another stop at the same station that the bus does serve. The rider gets an alert for those too.
+
+## Added on 25 December
+The engine loaded the transfer rows of the last seven days to count how often each connection held. For 15 December that's 13.2 million rows, and it ran out of memory at 7.6 GB, which is all Docker has on my laptop (first check in [0024](../experiments/0024-engine-end-to-end.md)). Now the nightly build also saves the counts for its day: connections and how many of them held, per connection and per pair of modes and planned slack. The engine adds up seven of these files. That takes about half a second and at most 0.75 GB, and 0.3 to 0.5 GB stays in use. A setting in the image makes polars give memory back right away, otherwise the engine keeps about 1 GB. On three days in December, the result was exactly the same as before.

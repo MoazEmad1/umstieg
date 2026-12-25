@@ -1,19 +1,10 @@
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
 import polars as pl
 
-from umstieg.baselines import (
-    CONNECTION,
-    HORIZONS,
-    day_type,
-    days_between,
-    history_tables,
-    load,
-    with_history,
-)
-from umstieg.model import SOURCE_COLUMNS
+from umstieg.baselines import HORIZONS, day_type, with_history
 from umstieg.repair import running_max
 from umstieg.transfers import BERLIN
 from umstieg.walk import at_walk
@@ -103,30 +94,6 @@ def frame(inputs: pl.DataFrame) -> pl.DataFrame:
             day_type=pl.col("day").map_elements(day_type, return_dtype=pl.String),
         )
     )
-
-
-def present_days(data_dir: Path, day: date, history_days: int) -> list[date]:
-    days = days_between(day - timedelta(days=history_days), day - timedelta(days=1))
-    return [d for d in days if (data_dir / f"{d.isoformat()}.parquet").exists()]
-
-
-def history_for(data_dir: Path, day: date, history_days: int) -> dict:
-    present = present_days(data_dir, day, history_days)
-    if present:
-        rows = load(data_dir, present, SOURCE_COLUMNS)
-    else:
-        rows = pl.DataFrame(
-            schema={
-                **{c: pl.String for c in CONNECTION},
-                "a_mode": pl.String,
-                "b_mode": pl.String,
-                "slack": pl.Int64,
-                "held": pl.Boolean,
-                "day": pl.Date,
-                "day_type": pl.String,
-            }
-        )
-    return history_tables(rows, day)
 
 
 def view(rows: pl.DataFrame, tables: dict) -> pl.DataFrame:

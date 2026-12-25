@@ -9,17 +9,8 @@ import polars as pl
 
 from umstieg.baselines import HORIZONS
 from umstieg.engine import model as engine_model
-from umstieg.engine.live import (
-    cancelled,
-    due,
-    frame,
-    history_for,
-    link,
-    present_days,
-    read_inputs,
-    score,
-    view,
-)
+from umstieg.engine.counts import history_for, present_days
+from umstieg.engine.live import cancelled, due, frame, link, read_inputs, score, view
 from umstieg.hold import CHOSEN
 from umstieg.model import features
 from umstieg.walk import EXTRA
@@ -67,7 +58,9 @@ class Engine:
         key = (day, tuple(present_days(self.data_dir, day, self.history_days)))
         if key not in self.history:
             self.history = {
-                k: v for k, v in self.history.items() if k[0] >= day - timedelta(days=1)
+                k: v
+                for k, v in self.history.items()
+                if k[0] != day and k[0] >= day - timedelta(days=1)
             }
             self.history[key] = history_for(self.data_dir, day, self.history_days)
         return self.history[key]
