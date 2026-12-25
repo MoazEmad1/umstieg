@@ -1,0 +1,29 @@
+services:
+  postgres:
+    command: [postgres, -c, shared_buffers=256MB]
+
+  kafka:
+    environment:
+      KAFKA_HEAP_OPTS: -Xmx512m
+
+  rt-sink:
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx256m
+
+  follow:
+    image: umstieg-rt-publisher
+    profiles: [live]
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      JAVA_TOOL_OPTIONS: -Xmx256m
+    volumes:
+      - ./data/raw:/data/raw:ro
+      - ./data/follow:/state
+    command:
+      - --rt-publisher.follow.source-dir=/data/raw/production
+      - --rt-publisher.follow.state-file=/state/last
+      - --rt-publisher.follow.interval=${FOLLOW_INTERVAL:-5s}
+    restart: unless-stopped
