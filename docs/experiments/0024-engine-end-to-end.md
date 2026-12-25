@@ -101,6 +101,8 @@ The code first runs on an hour of 18 November, a training day I've used for all 
 
 The scores to compare with come from the evaluation's code on the dataset for 15 December, with probabilities equal to six decimals. Everything goes into `0024/output.txt`, with a table per connection and per snapshot. I also report, without a prediction: rows and size of the database, time per snapshot during the day, the slowest snapshot and why, and random connections that got a cancellation alert although the trip ran.
 
+`make engine-day-riders` picks the riders, `make engine-day` runs the day and `make engine-day-report` compares.
+
 ## What this doesn't show
 
 - The server's cores. I can only measure CPU time on the laptop.
