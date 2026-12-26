@@ -1,0 +1,13 @@
+Kafka's container with no snapshots arriving: 10.5 CPU seconds a minute
+
+One health check:
+  real	0m0.897s
+  user	0m0.817s
+  sys	0m0.102s
+
+Tables after 30 hours of feed:
+  gtfs 2126 MB
+  rt_stop_time_change 1065 MB
+  rt_stop_time_latest 468 MB
+  rt_trip_change 15 MB
+  rt_trip_latest 14 MB

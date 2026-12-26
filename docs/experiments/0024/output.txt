@@ -1,0 +1,99 @@
+Riders: {'cancelled': 300, 'night': 300, 'random': 3000}
+
+Scores against the dataset, random riders
+  arriving from 04:30: same 8709 of 8771, 99.29%
+  missing 50 of 8771, 0.57%, other snapshot 55 of 8771, 0.63%
+  in the hours with interruptions: same 3226 of 3255, 99.11%
+  in the other hours: same 5483 of 5516, 99.40%
+  missing, not alerted as cancelled: 0
+Before the history of the day before, 312 riders
+  different probability 767 of 936, 81.94%
+  median difference 0.04 points, 95% under 2.38, largest 39.37
+  other side of 0.75 5 of 936, 0.53%
+
+Outcomes against the dataset, random riders
+  same 2970 of 3000, 99.00%, unknown 16
+
+Connections with a cancelled trip
+  alerted before its planned time 288 of 300, 96.00%
+  A: 144 of 150, 96.00%
+  B: 144 of 150, 96.00%
+  7 of them by the model, the rest because of the cancellation
+  1 alerted after the planned time, 11 never
+
+Alerts
+  850 alerts, 850 in the outbox, riders with more than one: 0 and 0
+  random riders alerted as cancelled although both trips ran: 20
+  connections never closed: 0 of 3600
+
+Seconds from a new file to the end of the engine's work, polls with a feed
+  real     60 snapshots: median 11.9, 95% under 18.7, max 39.6; written after 6.5 (median)
+  step   1314 snapshots: median 4.6, 95% under 6.2, max 13.7; written after 3.4 (median)
+  build     5 snapshots: median 7.4, 95% under 7.5, max 7.5; written after 3.9 (median)
+  kill     36 snapshots: median 11.7, 95% under 51.2, max 53.6; written after 9.4 (median)
+  down     90 snapshots: median 27.1, 95% under 62.4, max 63.6; written after 25.4 (median)
+  slow: production/2026/12/15/064658 real written 6.9 done 26.8, 396 open
+  slow: production/2026/12/15/064758 real written 7.3 done 36.0, 394 open
+  slow: production/2026/12/15/064558 real written 8.2 done 39.6, 395 open
+  most connections open at once: 427
+
+Memory in MB, without file cache
+  real: together at most 2420, median 2257
+    engine       median    628  max    783
+    kafka        median    494  max    609
+    follow       median    392  max    444
+    postgres     median    430  max    441
+    rt-sink      median    319  max    335
+  step: together at most 2436, median 2176
+    engine       median    564  max    707
+    kafka        median    471  max    647
+    postgres     median    393  max    471
+    follow       median    389  max    469
+    rt-sink      median    304  max    344
+    history      median     63  max     63
+  interrupt: together at most 2311, median 1903
+    kafka        median    437  max    647
+    engine       median    504  max    623
+    follow       median    400  max    459
+    postgres     median    336  max    394
+    rt-sink      median    271  max    320
+  build: together at most 4119, median 1670
+    history      median     63  max   2544
+    kafka        median    472  max    562
+    postgres     median    463  max    507
+    rt-sink      median    286  max    286
+    follow       median    205  max    250
+    engine       median    147  max    150
+
+CPU seconds per minute
+  real: 28.4 together, over 59 minutes
+    engine        11.2   39%
+    kafka         11.2   39%
+    postgres       4.1   15%
+    rt-sink        1.1    4%
+    follow         0.7    3%
+  build: 68.0 together, over 4 minutes
+    postgres      44.8   66%
+    kafka         11.9   18%
+    history       10.3   15%
+    follow         0.5    1%
+    rt-sink        0.4    1%
+    engine         0.0    0%
+
+Interruptions: 36
+  engine    kill: 4 times, caught up after 10 s, at most 11
+  engine    down: 4 times, caught up after 21 s, at most 31
+  rt-sink   kill: 3 times, caught up after 54 s, at most 55
+  rt-sink   down: 4 times, caught up after 65 s, at most 67
+  follow    kill: 4 times, caught up after 10 s, at most 11
+  follow    down: 3 times, caught up after 26 s, at most 29
+  kafka     kill: 3 times, caught up after 22 s, at most 23
+  kafka     down: 4 times, caught up after 38 s, at most 43
+  postgres  kill: 4 times, caught up after 15 s, at most 16
+  postgres  down: 3 times, caught up after 31 s, at most 36
+
+Nightly build: 4.2 minutes, exit 0
+  2243370 rows against 2243394, -0.001%; 2243370 in both
+  same outcome 2243370 of 2243370, 100.00%
+
+Run: {'commit': '26749d748ca2d4a02669d8a243f8065cae49a155', 'database_bytes': 3885274815, 'change_rows': 4330300, 'latest_rows': 1634207, 'snapshots': 1800}

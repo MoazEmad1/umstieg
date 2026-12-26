@@ -1,6 +1,6 @@
 # 0024: A day through the whole engine
 
-Status: predictions written 2026-12-25, before writing any code for it.
+Status: done 2026-12-26. Predictions written 2026-12-25, before writing any code for it.
 
 ## Why
 
@@ -109,3 +109,94 @@ The scores to compare with come from the evaluation's code on the dataset for 15
 - Riders who add a connection less than 20 minutes ahead. The engine would score them at once with the 20-minute model, and I've never tested that.
 - One gap I found while reading the code for this. If the publisher dies halfway through sending a snapshot, it sends the whole snapshot again, and the sink counts the first half twice. For a second or two the snapshot looks complete when it isn't. Hitting that moment takes luck, so this run probably won't show it.
 - Sending. Alerts end in the outbox, because there's no rider page yet.
+
+## Results
+
+The day ran once, on 26 December, from commit 26749d7. It took 3 hours and 9 minutes. The comparison is in [0024/output.txt](0024/output.txt), the checks I did afterwards in [0024/followup.txt](0024/followup.txt).
+
+The engine works from end to end. It gives the dataset's scores, survived all 36 interruptions and lost nothing. The day fits into the planned server and the nightly build doesn't. It uses more than twice the CPU time I want.
+
+**P1. Right.** It was worse than I thought. The engine ran out of memory at 7.6 GB, which is all Docker has here. By my rule I fixed it before the run: the nightly build now saves counts per day, and the engine adds up seven small files ([ADR 0020](../decisions/0020-alert-engine.md)). That takes half a second and at most 0.75 GB. The counts are exactly the same.
+
+**P2. Right.** The five services together reached 2.42 GB in the peak hour.
+
+**P3. Right.** With the nightly build next to them it was 4.12 GB, and the build alone took 2.54. A real night can be worse. The engine had just been restarted and nobody was watching a connection, so it only used 150 MB.
+
+**P4. Wrong.** All containers together used 28.4 CPU seconds a minute, inside 12 to 30. But Kafka had 39% of it, not more than half. The engine used just as much, and I hadn't expected it to matter at all.
+
+**P5. Wrong.** The median was 11.9 seconds, inside 8 to 17. But two snapshots took 36 and 40 seconds.
+
+**P6. Right.** 8,709 of 8,771 scores are the same, 99.29%.
+
+**P7. Right.** Without the day before, 82% of the probabilities differ. The median difference is 0.04 points, and 0.5% are on the other side of 0.75. Single ones move a lot, though. The largest difference is 39 points. With the day before, that connection had held in 30% of 20 cases. Without it there were too few cases, and the engine used the average of similar connections, 61%.
+
+**P8. Right.** 2,970 of 3,000 outcomes are the same, 99.0%.
+
+**P9. Wrong.** 288 of 300 got an alert in time, 96%, just above my 95%. The feed announced more of them ahead than in November.
+
+**P10. Right.** Every service came back after a start. No connection has two alerts, and no score is missing except for riders who already had a cancellation alert. In the hours with interruptions 99.1% of the scores are the same, in the others 99.4%.
+
+**P11. Right.** The nightly build has 24 rows fewer out of 2.24 million, and every shared row has the same outcome. The 24 are arrivals planned for the morning of 14 December, before the run started. It took 4 minutes.
+
+Eight of eleven right, at confidences from 60% to 85%, where I'd expect about eight.
+
+## The other build
+
+From 09:49:40 to 09:53:05 a build of another project ran on the laptop, in the middle of the real-speed hour. I decided not to start again, and to score the hour as it was. Four of the 60 snapshots were touched, including both that took over 30 seconds. Without them the slowest took 18.7 seconds, so P5 would have been right. P4 would still be wrong: 23.7 CPU seconds a minute, 46% of it Kafka.
+
+The build showed me something I'd have missed, though. While it ran, the engine used 77 CPU seconds a minute instead of 7. The model's library starts one thread per core, and when the cores are busy those threads burn CPU while they wait for each other. I tested it on its own ([0024/threads.txt](0024/threads.txt)). With 8 of 10 cores busy, one prediction for 60 connections takes 699 ms and 1.2 seconds of CPU. With a single thread it takes 3 ms. Even on a quiet laptop one thread is twice as fast. On a server with two shared cores this would have hit me sooner or later.
+
+## The scores that differ
+
+I looked at all 62, and none comes from a bug in the engine:
+
+- 50 are missing, from 19 riders. The feed cancelled one of their trips and the engine alerted them, which ends the scoring. Later the feed took it back.
+- 7 come from 5 riders whose trip was in the feed twice. At that moment only the second copy was there. One of them went from 65% to 77%, across the alert line.
+- 5 come from 2 riders with the same tram line. The feed had one tram an hour early, so the moment to score had passed before the rider was added. The probabilities are the same, only later.
+
+I had named only two reasons before the run, the second copy and the missing day of history. The other two aren't on that list. The first is how the engine is meant to work, and the second comes from when my script adds riders, so I didn't change anything or run hours again.
+
+## Outcomes
+
+All 30 outcomes that differ have the same reason. The engine closes a connection 30 minutes after it ends, and the feed changed one of its times up to 21 minutes after that. For 16 of them there was no time with a delay yet, so the engine logged "unknown". I recomputed the outcomes from the saved changes: 60 minutes after the end, all 3,000 are the same.
+
+The label has the same weakness the other way round. In my second test on 18 November a bus was marked as cancelled until an hour after it should have arrived, and then the feed said it had been on time. The dataset believes the last word. I can't tell which one is true.
+
+## Cancellations
+
+5 of my 300 weren't cancelled. Their stop is in the feed twice, and the second entry is marked NO_DATA, which my dataset treats like a cancellation. The trams ran. Of the other 295, 287 got an alert in time, half of them at least 25 minutes ahead. For the remaining 8 the feed only said so after the planned time.
+
+Of the 3,000 random riders, 20 got a cancellation alert although both trips ran in the end, and 17 of those connections held. That's 0.6% of riders with a wrong alert, and nobody tells them it was taken back.
+
+## The interruptions
+
+| Service | Killed and started again | Kept down for five snapshots |
+| --- | --- | --- |
+| engine | 10 s | 21 s |
+| sink | 54 s | 65 s |
+| publisher | 10 s | 26 s |
+| Kafka | 22 s | 38 s |
+| Postgres | 15 s | 31 s |
+
+These are medians, from the start of the interruption until the engine was done with the last snapshot that had arrived. The sink is slow because Kafka waits 45 seconds before it gives the dead consumer's work to the new one.
+
+## Other numbers
+
+- **Time per snapshot.** During the day in step, the median from file to score was 4.6 seconds and the slowest took 13.7. Up to 427 connections were open at once.
+- **Kafka's health check.** One check takes a second of CPU, and there's one every five seconds. With no data arriving, Kafka's container uses almost as much CPU as in the peak hour ([0024/server.txt](0024/server.txt)). So the reason I gave for P4 was right, but not the share.
+- **Database.** 3.9 GB after 30 hours, more than half of it the two timetables.
+- **Alerts for random riders.** The model alerted 512 of 3,000, and 308 of those connections were missed. 114 were missed without an alert. This is one bad day and rows, not riders, so I don't read more into it.
+
+## Tests before the run
+
+I ran the scripts twice on 18 November, a training day, for 100 and for 120 minutes of feed. There 890 of 900 and 888 of 897 scores were the same, all interruptions recovered, and I saw about 20 CPU seconds a minute with almost 60% for Kafka, and 2.0 to 2.1 GB of memory. The predictions were already committed by then, and I didn't change them.
+
+## What follows
+
+By the rules I wrote before the run:
+
+- The day fits into 3.3 GB, so the 4 GB server stays the plan. The nightly build has to get smaller first.
+- 24 to 28 CPU seconds a minute is over 10. Kafka's health check and the engine's threads come first, because together they're most of it.
+- No score differs because of a bug, and no alert was lost or doubled, so no hours run again.
+
+Two more things I'll change in the engine: it closes connections after 60 minutes instead of 30, and the riders in a later test won't include stops marked NO_DATA. The model and the alert rule stay as they are.
