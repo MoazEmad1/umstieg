@@ -14,7 +14,7 @@ Each blue dot is a group of predictions, for example all between 80% and 90%. On
 **Status**
 - Phase 1 (data in): done. The collector has saved both VBB feeds since 1 November 2026, and any day can be replayed through Kafka into Postgres and Grafana.
 - Phase 2 (prediction): done. On two weeks I had [locked](docs/final-test.md) before they were collected (8 to 21 December), the model beats the feed's own forecast on every day, by 3% to 4% once the forecast is turned into a probability too. 13 of my 14 predictions for that test were right.
-- Phase 3 (product): in progress. The alert engine scores watched connections from live data at 20, 10 and 5 minutes, alerts with the rule from [0022](docs/experiments/0022-hold-rule.md) and logs every score, alert and outcome. It has a Docker image and a nightly history build. I checked it against a November day, but it is not deployed yet, and there is no rider page yet.
+- Phase 3 (product): in progress. The alert engine scores watched connections from live data at 20, 10 and 5 minutes, alerts with the rule from [0022](docs/experiments/0022-hold-rule.md) and logs every score, alert and outcome. It has a Docker image and a nightly history build. I ran 15 December through the whole system, from the raw files to the alerts ([0024](docs/experiments/0024-engine-end-to-end.md)): 99.3% of the scores matched the dataset, and nothing was lost in 36 forced failures. It is not deployed yet, because the nightly build needs too much memory for the planned server, and there is no rider page yet.
 - Phase 4 (extras): not started.
 
 ## What the model does
@@ -43,7 +43,7 @@ Two limits to keep in mind. A connection "held" if B's last reported departure w
 
 ## How I work
 
-Every experiment states its predictions, with a confidence, and is committed before any result exists. Results go in as they came out, with why the wrong ones were wrong. So far 92 of 132 tested predictions were right. When a later experiment showed that an earlier one measured something unrealistic, I added a note to the earlier one instead of rewriting it. The final test weeks were [locked](docs/final-test.md) before they were collected.
+Every experiment states its predictions, with a confidence, and is committed before any result exists. Results go in as they came out, with why the wrong ones were wrong. So far 100 of 143 tested predictions were right. When a later experiment showed that an earlier one measured something unrealistic, I added a note to the earlier one instead of rewriting it. The final test weeks were [locked](docs/final-test.md) before they were collected.
 
 | | Question | Right | What changed |
 |---|---|---|---|
@@ -70,6 +70,7 @@ Every experiment states its predictions, with a confidence, and is committed bef
 | [0021](docs/experiments/0021-final-evaluation.md) | Does it hold on the locked weeks? | 13 of 14 | Yes; the lead over the feed table is 3% to 4% |
 | [0022](docs/experiments/0022-hold-rule.md) | How long must a warning hold? | 6 of 6 | Warn early only when sure; 9.9 minutes ahead per miss |
 | [0023](docs/experiments/0023-fair-feed-baseline.md) | How much of the lead is the feed as a probability? | no predictions | Most of it; 4% to 5% is left |
+| [0024](docs/experiments/0024-engine-end-to-end.md) | Does the whole engine work for a day, and does it fit the server? | 8 of 11 | 99.3% the same scores, nothing lost; the nightly build is too big |
 
 ## How the data flows
 
