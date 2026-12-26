@@ -16,8 +16,12 @@ HORIZONS = (5, 10, 20)
 BERLIN = "Europe/Berlin"
 
 
+def read_sql(name: str) -> str:
+    return resources.files("umstieg").joinpath(f"sql/{name}.sql").read_text()
+
+
 def sql() -> str:
-    return resources.files("umstieg").joinpath("sql/transfers.sql").read_text()
+    return read_sql("connections") + "\n" + read_sql("transfers")
 
 
 def easter_sunday(year: int) -> date:
@@ -114,10 +118,14 @@ def read_rows(conn: psycopg.Connection, query: str) -> pl.DataFrame:
     return pl.concat(frames, how="vertical_relaxed") if frames else pl.DataFrame()
 
 
+def set_day(cur: psycopg.Cursor, day: date) -> None:
+    cur.execute("CREATE TEMP TABLE build_day (day date NOT NULL)")
+    cur.execute("INSERT INTO build_day VALUES (%s)", (day,))
+
+
 def build_day(conn: psycopg.Connection, day: date) -> tuple[pl.DataFrame, dict[str, int]]:
     with conn.cursor() as cur:
-        cur.execute("CREATE TEMP TABLE build_day (day date NOT NULL)")
-        cur.execute("INSERT INTO build_day VALUES (%s)", (day,))
+        set_day(cur, day)
         cur.execute(sql())
         cur.execute("SELECT * FROM build_stats")
         names = [c.name for c in cur.description]

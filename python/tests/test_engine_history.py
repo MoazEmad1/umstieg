@@ -1,4 +1,3 @@
-import shutil
 from datetime import date, timedelta
 
 import polars as pl
@@ -8,9 +7,10 @@ from test_transfers_build import DAY, seed
 from test_walk import write_days
 
 from umstieg.baselines import history_tables, load
-from umstieg.engine.counts import COLUMNS, history_for, write_counts
+from umstieg.engine.counts import COLUMNS, KEYS, count_day, history_for, path, write_counts
 from umstieg.engine.history import build, missing
 from umstieg.engine.run import Engine
+from umstieg.transfers import build_day
 
 
 def test_missing_lists_the_days_before_until_that_are_not_counted(tmp_path):
@@ -22,22 +22,34 @@ def test_missing_lists_the_days_before_until_that_are_not_counted(tmp_path):
     assert missing(tmp_path, date(2026, 11, 26), 3) == [date(2026, 11, 23), date(2026, 11, 25)]
 
 
-def test_builds_only_what_is_missing_and_skips_days_without_data(db, tmp_path, monkeypatch):
-    monkeypatch.setenv("UMSTIEG_COMMIT", "test")
+def test_counts_only_what_is_missing_and_skips_days_without_data(db, tmp_path):
     seed(db)
     db.commit()
 
     first = build(db, tmp_path, DAY + timedelta(days=1), 2)
     second = build(db, tmp_path, DAY + timedelta(days=1), 2)
 
-    assert first[DAY].endswith("rows")
-    assert first[DAY - timedelta(days=1)].startswith("skipped")
-    assert list(second) == [DAY - timedelta(days=1)]
-    assert (tmp_path / f"{DAY.isoformat()}.json").read_text().count('"git_commit": "test"') == 1
+    assert first == {DAY - timedelta(days=1): 0, DAY: 9}
+    assert second == {DAY - timedelta(days=1): 0}
 
-    shutil.rmtree(tmp_path / "counts")
-    assert build(db, tmp_path, DAY + timedelta(days=1), 1) == {DAY: "counted"}
-    assert (tmp_path / "counts" / f"{DAY.isoformat()}.slack.parquet").exists()
+
+def test_postgres_counts_the_same_as_the_dataset(db, tmp_path):
+    seed(db)
+    db.execute("DELETE FROM gtfs_route WHERE route_id = 'RD'")
+    db.commit()
+    rows, _ = build_day(db, DAY)
+    db.rollback()
+    write_counts(tmp_path / "rows", DAY, rows)
+
+    assert count_day(db, tmp_path / "sql", DAY) == rows.height
+    assert rows["held"].n_unique() == 2
+    assert rows["b_mode"].null_count() > 0
+    for name in KEYS:
+        assert_frame_equal(
+            pl.read_parquet(path(tmp_path / "sql", DAY, name)),
+            pl.read_parquet(path(tmp_path / "rows", DAY, name)),
+            check_exact=True,
+        )
 
 
 @pytest.fixture

@@ -118,7 +118,7 @@ The alert engine ([ADR 0020](docs/decisions/0020-alert-engine.md)) reads the sin
 ```bash
 make engine-model   # trains the model on 18 to 24 November into data/engine
 make engine-image   # builds the Python image
-make history        # builds the last 8 days into data/datasets/live
+make history        # counts how often each connection held in the last 8 days
 make engine         # scores, alerts and settles from the snapshots in Postgres
 ```
 

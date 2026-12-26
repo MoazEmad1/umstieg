@@ -1,5 +1,5 @@
 [Unit]
-Description=Build the recent transfer days the umstieg engine needs
+Description=Count how often recent connections held for the umstieg engine
 Wants=network-online.target
 After=network-online.target docker.service
 OnFailure=umstieg-history-failed.service
