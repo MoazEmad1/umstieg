@@ -55,3 +55,14 @@ What's still open:
 
 ## Added on 25 December
 The engine loaded the transfer rows of the last seven days to count how often each connection held. For 15 December that's 13.2 million rows, and it ran out of memory at 7.6 GB, which is all Docker has on my laptop (first check in [0024](../experiments/0024-engine-end-to-end.md)). Now the nightly build also saves the counts for its day: connections and how many of them held, per connection and per pair of modes and planned slack. The engine adds up seven of these files. That takes about half a second and at most 0.75 GB, and 0.3 to 0.5 GB stays in use. A setting in the image makes polars give memory back right away, otherwise the engine keeps about 1 GB. On three days in December, the result was exactly the same as before.
+
+## Added on 26 December
+The full day in [0024](../experiments/0024-engine-end-to-end.md) showed four things to fix before the engine goes on the server.
+
+**The nightly build.** It took 2.5 GB, because it built the whole dataset with every forecast and then only counted how often each connection held. Now Postgres does the counting, and the job writes the two small files for the day. For 13 and 15 December they're exactly the same as the counts from the dataset. The job itself needs about 0.1 GB. The server no longer keeps the full rows. If I need them, for example to train again, I build them on my laptop from the archive.
+
+**Threads.** The image sets the model's library to one thread.
+
+**Kafka's health check.** It starts a Java program that takes a second of CPU, and it ran every five seconds. Now it only does that until Kafka is up, and once a minute after that.
+
+**Closing a connection.** The engine waits 60 minutes after the end instead of 30. In 0024 the feed changed a time up to 51 minutes after the end. A correction that comes even later is still missed.

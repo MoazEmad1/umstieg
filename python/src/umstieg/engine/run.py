@@ -17,7 +17,7 @@ from umstieg.walk import EXTRA
 
 WARN = 0.75
 SURE = 0.5
-SETTLE = timedelta(minutes=30)
+SETTLE = timedelta(minutes=60)
 ORDER = tuple(sorted(HORIZONS, reverse=True))
 
 

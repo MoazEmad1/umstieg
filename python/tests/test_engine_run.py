@@ -39,7 +39,7 @@ def test_the_engine_rule_matches_the_rule_scored_in_0022():
 @pytest.fixture
 def engine(db, tmp_path):
     seed(db)
-    add_snapshots(db, "09:00", "10:45")
+    add_snapshots(db, "09:00", "11:15")
     rows = dataset(db)
     a1 = rows.filter(pl.col("a_trip_id") == "A1")
     ids = {r["b_trip_id"]: watch(db, r) for r in a1.iter_rows(named=True)}
@@ -60,7 +60,7 @@ def table(db, sql):
 def test_scores_each_moment_once_at_the_live_moment(engine):
     eng, db, a1, ids = engine
 
-    assert eng.run_once() == 106
+    assert eng.run_once() == 136
 
     scores = table(db, "SELECT watch_id, minutes, fetched_at FROM engine.score")
     assert scores.height == 3 * len(ids)
@@ -90,7 +90,29 @@ def test_settles_each_watch_with_the_datasets_label(engine):
         assert held[ids[r["b_trip_id"]]] == r["held"]
     assert table(db, "SELECT count(*) AS n FROM engine.watch WHERE done_at IS NULL")["n"][0] == 0
     progress = table(db, "SELECT fetched_at FROM engine.progress")["fetched_at"][0]
-    assert progress == at("10:45")
+    assert progress == at("11:15")
+
+
+def test_a_time_corrected_within_an_hour_still_counts(engine):
+    eng, db, _, ids = engine
+    db.execute("DELETE FROM rt_snapshot WHERE fetched_at > %s", (at("11:07"),))
+    db.execute(
+        "DELETE FROM rt_snapshot_written WHERE snapshot_id::timestamptz > %s", (at("11:07"),)
+    )
+    eng.run_once()
+    closed = {r[0] for r in db.execute("SELECT watch_id FROM engine.outcome").fetchall()}
+    assert ids["B1"] in closed and ids["B3"] not in closed
+
+    db.execute(
+        "UPDATE rt_stop_time_latest SET departure_time = %s, departure_delay = -480"
+        " WHERE trip_id = 'B3' AND stop_sequence = 2",
+        (at("10:00"),),
+    )
+    add_snapshots(db, "11:08", "11:15")
+    eng.run_once()
+
+    held = db.execute("SELECT held FROM engine.outcome WHERE watch_id = %s", (ids["B3"],))
+    assert held.fetchone() == (False,)
 
 
 def test_a_departure_without_a_delay_leaves_the_outcome_open(engine):
