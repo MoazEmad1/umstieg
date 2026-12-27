@@ -1,4 +1,4 @@
-.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load gtfs-upload gtfs-download trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines model calibration unseen fitting constraints repair uncertainty weekend sharpness recent live walk modes decision hold feed-table final-transfers final engine-model engine engine-image history engine-day-riders engine-day engine-day-report
+.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load gtfs-upload gtfs-download trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines model calibration unseen fitting constraints repair uncertainty weekend sharpness recent live walk modes decision hold feed-table final-transfers final engine-model engine engine-image history engine-day-riders engine-day engine-day-report engine-morning engine-morning-report
 
 up: .env
 	docker compose up -d --wait
@@ -215,3 +215,19 @@ engine-day-report:
 	cd python && uv run --locked python ../docs/experiments/0024/compare.py ../data/0024/run ../data/datasets/final/2026-12-15.parquet --model ../data/engine --live ../data/0024/live \
 		--compare-from 2026-12-15T04:30+00:00 --history-at 2026-12-15T03:50+00:00 \
 		--interrupt 2026-12-15T14:00+00:00 2026-12-15T20:00+00:00 --tables ../docs/experiments/0024 > ../docs/experiments/0024/output.txt
+
+engine-morning: .env
+	docker compose stop
+	set -a && . ./.env && set +a && cd python && PYTHONPATH=../docs/experiments/0024 uv run --locked python -u ../docs/experiments/0025/morning.py run ../data/download/production/2026/production-2026-12-15.tar.zst \
+		--start 2026-12-15T01:30+00:00 --end 2026-12-15T08:15+00:00 \
+		--timetables ../data/gtfs/2026-11-08_d962592456cd.zip ../data/gtfs/2026-12-16_ecb2dad49a1e.zip \
+		--datasets ../data/datasets/final --history $(foreach d,07 08 09 10 11 12 13,2026-12-$(d)) \
+		--riders ../data/0024/run/riders.parquet --riders-from 2026-12-15T01:30+00:00 \
+		--nightly 2026-12-15T03:05+00:00 --nightly-until 2026-12-15 \
+		--real 2026-12-15T06:00+00:00/2026-12-15T07:00+00:00
+
+engine-morning-report:
+	cd python && PYTHONPATH=../docs/experiments/0024 uv run --locked python ../docs/experiments/0025/report.py ../data/0025/run --earlier ../data/0024/run \
+		--dataset ../data/datasets/final/2026-12-15.parquet --night-dataset ../data/datasets/final/2026-12-14.parquet \
+		--live ../data/0025/live --window 2026-12-15T04:30+00:00 2026-12-15T07:00+00:00 \
+		--tables ../docs/experiments/0025 > ../docs/experiments/0025/output.txt

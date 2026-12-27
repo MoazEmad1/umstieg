@@ -1,0 +1,32 @@
+services:
+  postgres:
+    cpuset: "0,1"
+    ports: !override
+      - "127.0.0.1:55432:5432"
+  kafka:
+    cpuset: "0,1"
+    ports: !reset []
+  gtfs-loader:
+    volumes: !override
+      - ./data/0025/gtfs:/data/gtfs
+  follow:
+    cpuset: "0,1"
+    volumes: !override
+      - ./data/0025/raw:/data/raw:ro
+      - ./data/0025/follow:/state
+  rt-sink:
+    cpuset: "0,1"
+  engine:
+    cpuset: "0,1"
+    volumes: !override
+      - ./data/engine:/data/engine:ro
+      - ./data/0025/live:/data/datasets/live:ro
+    command:
+      - umstieg.engine.run
+      - --model=/data/engine
+      - --data=/data/datasets/live
+      - --interval=${ENGINE_INTERVAL:-10}
+  history:
+    cpuset: "0,1"
+    volumes: !override
+      - ./data/0025/live:/data/datasets/live
