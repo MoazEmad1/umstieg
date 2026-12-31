@@ -1,6 +1,6 @@
 # 0025: Does it fit the server now?
 
-Status: predictions written 2026-12-27, before writing any code for it.
+Status: done 2026-12-31. Predictions written 2026-12-27, before writing any code for it.
 
 ## Why
 
@@ -85,3 +85,60 @@ Without a prediction, I also report how long snapshots take while the nightly jo
 - How it runs with only 4 GB. My laptop gives Postgres more file cache than the server will have, so the nightly job could be slower there.
 - A database with 14 days in it. This one has less than two.
 - The collector, which runs on the same server. I count it in the 0.7 GB that I keep free for it and the system.
+
+## Results
+
+The full run was on 31 December, from commit cbf6685, and took 1 hour and 25 minutes. It was the third try, because two earlier ones stopped halfway. The comparison is in [0025/output.txt](0025/output.txt), the checks I did afterwards in [0025/followup.txt](0025/followup.txt).
+
+It fits. In the peak hour everything together needs 2.0 GB and 7 CPU seconds a minute. In 0024 that was 2.4 GB and 24 to 28 seconds, and 4.1 GB with the nightly build. The answers are still the same.
+
+**P1. Wrong.** With the nightly job running, everything together took 1.68 GB at most, less than I expected. The job itself needed 61 MB. But this number is too friendly. My script restarts the engine and the publisher when it switches to real speed, so they were a minute old. The engine used 0.27 GB then and 0.47 later in the run. So I also added up the highest moment of every service, whenever it was. That gives 2.38 GB, and it still fits.
+
+**P2. Right.** 2.00 GB at most.
+
+**P3. Right.** 7.2 CPU seconds a minute, close to the lower end.
+
+**P4. Right.** Postgres used 4.0 seconds a minute, Kafka 1.7, the sink 0.8, and the engine and the publisher 0.4 each.
+
+**P5. Right.** The median was 13.0 seconds and the slowest snapshot took 18.3.
+
+**P6. Right.** All 1,283 scores are the same.
+
+**P7. Right.** All 730 outcomes are the same. The prediction was too easy, though. I compared it with the 99.0% of all riders in 0024, but of these 730, 729 were already right there. So this run says little about the longer wait. The better evidence is the check from before, where all 3,000 matched after 60 minutes.
+
+**P8. Right.** The job took 77 seconds and counted 2,202,384 connections, 28 fewer than the dataset. I don't know why those are missing.
+
+Seven of eight right, at confidences from 70% to 80%, where I'd expect six.
+
+## The two stopped tries
+
+| | 27 December | 31 December, first | 31 December, full |
+| --- | --- | --- | --- |
+| Minutes at real speed | 35 | 39 | 59 |
+| Nightly job | 89 s | 76 s | 77 s |
+| Memory with the job | 1.94 GB | 1.77 GB | 1.68 GB |
+| Memory in the peak hour | 2.05 GB | 2.01 GB | 2.00 GB |
+| CPU seconds a minute | 9.6 | 7.7 | 7.2 |
+| Another program over one core | 126 s | 365 s | 10 s |
+
+The first one ended when the session I had started it from was closed. In the second one a music player used 1.4 cores for six minutes. By my rule I had to run everything once more and report both. I stopped it right there instead of letting it finish, so it has no times per snapshot. I looked at the memory and CPU of both only after the full run.
+
+They say the same, except that P1 would have been right on 27 December, just barely. The CPU time was higher when the laptop was busy, although the work was the same. So the server's number can be different too.
+
+## The first hours
+
+Before 04:30, 517 of 1,006 scores differ from 0024. For all of them the only input that changed is the history. Here 14 December was there at 03:06, in 0024 at 03:50. Two riders got their alert 5 and 10 minutes later because of it. The other 201 alerts came at the same snapshot. From 07:00 on, all 715 scores are the same again.
+
+## Tests before the run
+
+I ran the scripts once on two hours of 18 November. The nightly job counted all 2,588,188 connections right, and 912 of 918 scores were the same as in the test for 0024. The other six belong to two riders whose walking time is different in the newer timetable, which I hadn't loaded. I saw 2.0 GB of memory, and 14 CPU seconds a minute over only five minutes, with another build running. The predictions were already committed, and I didn't change them.
+
+My first report of that test said that only 76% of the outcomes were the same. I had compared them with the rows of another build of that day. With the right rows it was 220 of 220, and the report now stops if the rows don't belong together.
+
+## What follows
+
+By the rules I wrote before the run:
+
+- The night and the peak hour stay under 3.3 GB, so the 4 GB server is the plan, and I start preparing it.
+- The CPU time is under 10 seconds a minute, so I leave it.
+- The only scores that differ from 0024 do so because of the history of 14 December, so there's no bug to look for.
