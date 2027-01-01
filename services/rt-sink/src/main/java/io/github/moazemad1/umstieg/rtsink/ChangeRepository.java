@@ -108,13 +108,22 @@ public class ChangeRepository {
         Map<String, Integer> perSnapshot = new TreeMap<>();
         trips.forEach(trip -> perSnapshot.merge(trip.snapshotId(), 1, Integer::sum));
         deadSnapshotIds.forEach(id -> perSnapshot.merge(id, 1, Integer::sum));
-        return transactions.execute(status -> {
-            var written = new Written(
-                    sum(jdbc.batchUpdate(TRIP_SQL, trips, 1000, ChangeRepository::setTrip)),
-                    sum(jdbc.batchUpdate(STOP_SQL, stops, 1000, ChangeRepository::setStop)));
-            perSnapshot.forEach((id, count) -> jdbc.update(WRITTEN_SQL, id, count));
-            return written;
-        });
+        try {
+            return transactions.execute(status -> {
+                var written = new Written(
+                        sum(jdbc.batchUpdate(TRIP_SQL, trips, 1000, ChangeRepository::setTrip)),
+                        sum(jdbc.batchUpdate(STOP_SQL, stops, 1000, ChangeRepository::setStop)));
+                perSnapshot.forEach((id, count) -> jdbc.update(WRITTEN_SQL, id, count));
+                return written;
+            });
+        } catch (RuntimeException e) {
+            partitions.clear();
+            throw e;
+        }
+    }
+
+    public List<LocalDate> dropDaysBefore(LocalDate cutoff) {
+        return jdbc.queryForList("SELECT rt_drop_days_before(?) ORDER BY 1", LocalDate.class, cutoff);
     }
 
     private void ensurePartitions(Collection<TripUpdateRows> updates) {

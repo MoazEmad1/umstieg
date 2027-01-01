@@ -1,6 +1,9 @@
 package io.github.moazemad1.umstieg.rtsink;
 
+import java.time.Clock;
+
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -44,6 +47,12 @@ class SinkConfiguration {
     @Bean
     SnapshotListener snapshotListener(SnapshotRepository snapshots, DeadLetters deadLetters, SinkStats stats) {
         return new SnapshotListener(snapshots, deadLetters, stats, JsonMapper.builder().build());
+    }
+
+    @Bean
+    @ConditionalOnProperty("rt-sink.keep-days")
+    OldDays oldDays(ChangeRepository changes, @Value("${rt-sink.keep-days}") int keepDays) {
+        return new OldDays(changes, keepDays, Clock.systemUTC());
     }
 
     @Bean
