@@ -31,3 +31,8 @@ At about $31.5 a month the credit covers about two and a half months of live run
 - Kafka and Postgres start again by themselves after a crash or a reboot, like the other services. Their ports are only open on localhost, on my laptop too.
 
 I tried this setup on my laptop with 34 minutes of real feed and 200 connections, and killed all five services at the same moment. They came back without help, and no snapshot was lost or counted twice. The try also found a bug: the timetable loader refused to start if the sink had already created its tables, which can easily happen on a new server. It's fixed.
+
+## Update 2027-01-01: another size
+I resized the VM today, but to a B2als_v2. Microsoft now lists the B2s as end of life. The B2als_v2 also has 2 vCPUs and 4 GB, can use 36 CPU seconds a minute all the time instead of 24, and costs $28.40 a month instead of $31.54. The restart fell between two polls, so no snapshot is missing.
+
+The small VM wasn't completely free: I paid €7 of credit in the first two months. With that included, I expect to reach the last €20 after a little more than two months. The budget alert at €50 is set.
