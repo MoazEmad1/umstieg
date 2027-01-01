@@ -17,7 +17,7 @@ class SchemaMigrationTest {
 
     @Container
     @ServiceConnection
-    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.6");
+    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.6").withInitScript("existing-schema.sql");
 
     @Autowired
     JdbcTemplate jdbc;
