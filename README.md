@@ -14,7 +14,7 @@ Each blue dot is a group of predictions, for example all between 80% and 90%. On
 **Status**
 - Phase 1 (data in): done. The collector has saved both VBB feeds since 1 November 2026, and any day can be replayed through Kafka into Postgres and Grafana.
 - Phase 2 (prediction): done. On two weeks I had [locked](docs/final-test.md) before they were collected (8 to 21 December), the model beats the feed's own forecast on every day, by 3% to 4% once the forecast is turned into a probability too. 13 of my 14 predictions for that test were right.
-- Phase 3 (product): in progress. The alert engine scores watched connections from live data at 20, 10 and 5 minutes, alerts with the rule from [0022](docs/experiments/0022-hold-rule.md) and logs every score, alert and outcome. It has a Docker image and a nightly history build. I ran 15 December through the whole system, from the raw files to the alerts ([0024](docs/experiments/0024-engine-end-to-end.md)): 99.3% of the scores matched the dataset, and nothing was lost in 36 forced failures. The first version needed too much memory and CPU for the planned server. After four fixes it fits, with 2.0 GB and 7 CPU seconds a minute in the peak hour ([0025](docs/experiments/0025-does-it-fit-now.md)). It is not deployed yet, and there is no rider page yet.
+- Phase 3 (product): in progress. The alert engine scores watched connections from live data at 20, 10 and 5 minutes, alerts with the rule from [0022](docs/experiments/0022-hold-rule.md) and logs every score, alert and outcome. It has a Docker image and a nightly history build. I ran 15 December through the whole system, from the raw files to the alerts ([0024](docs/experiments/0024-engine-end-to-end.md)): 99.3% of the scores matched the dataset, and nothing was lost in 36 forced failures. The first version needed too much memory and CPU for the planned server. After four fixes it fits, with 2.0 GB and 7 CPU seconds a minute in the peak hour ([0025](docs/experiments/0025-does-it-fit-now.md)). Since 1 January 2027 it runs on a server with the live feed. For two weeks from 9 January it will watch about 1,000 random connections per weekday, without sending anything ([0026](docs/experiments/0026-two-weeks-live.md)). Riders will use a Telegram bot ([ADR 0021](docs/decisions/0021-a-telegram-bot-for-riders.md)), which I haven't built yet.
 - Phase 4 (extras): not started.
 
 ## What the model does
@@ -120,10 +120,11 @@ The alert engine ([ADR 0020](docs/decisions/0020-alert-engine.md)) reads the sin
 make engine-model   # trains the model on 18 to 24 November into data/engine
 make engine-image   # builds the Python image
 make history        # counts how often each connection held in the last 8 days
+make draw           # draws random connections for today and tomorrow
 make engine         # scores, alerts and settles from the snapshots in Postgres
 ```
 
-The collector side (`make collector`, `pack`, `upload`) runs on a small VM that only collects. [ADR 0003](docs/decisions/0003-raw-snapshot-collector-first.md) explains why. `make analyse ARCHIVE=...` reads a downloaded archive directly, without Kafka, as in 0001 and 0002.
+The collector side (`make collector`, `pack`, `upload`) ran alone on a small VM until the end of 2026 ([ADR 0003](docs/decisions/0003-raw-snapshot-collector-first.md)). Now the same VM is bigger and runs everything from the collector to the engine ([ADR 0019](docs/decisions/0019-phase-3-on-a-larger-azure-vm.md)). `make analyse ARCHIVE=...` reads a downloaded archive directly, without Kafka, as in 0001 and 0002.
 
 ## Docs
 
