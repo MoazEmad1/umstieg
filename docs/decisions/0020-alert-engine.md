@@ -66,3 +66,8 @@ The full day in [0024](../experiments/0024-engine-end-to-end.md) showed four thi
 **Kafka's health check.** It starts a Java program that takes a second of CPU, and it ran every five seconds. Now it only does that until Kafka is up, and once a minute after that.
 
 **Closing a connection.** The engine waits 60 minutes after the end instead of 30. In 0024 the feed changed a time up to 51 minutes after the end. A correction that comes even later is still missed.
+
+## Added on 1 January
+If someone adds a connection 12 minutes before A arrives, the engine used to score it right away with the model for 20 minutes. I never tested that model so close to the arrival. Now the engine looks at the snapshot before the connection was added. Every moment that had already come by then is left out, and only the later ones are scored.
+
+The alert rule stays the same. At 10 minutes it needs the warning from 20 minutes as well, so a connection that misses the first moment gets its alert at 5 minutes at the earliest. An alert for a cancelled train doesn't depend on the moments and still goes out at once.

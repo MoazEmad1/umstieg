@@ -89,15 +89,17 @@ class Engine:
         ).fetchall()
 
     def process(self, snapshot_id: str, fetched_at: datetime) -> dict[str, int]:
-        open_ids = [
-            r[0]
-            for r in self.conn.execute(
-                "SELECT watch_id FROM engine.watch WHERE done_at IS NULL ORDER BY watch_id"
+        scored_from = dict(
+            self.conn.execute(
+                "SELECT watch_id, scored_from FROM engine.watch WHERE done_at IS NULL"
+                " ORDER BY watch_id"
             ).fetchall()
-        ]
+        )
+        open_ids = list(scored_from)
         counts = {"scores": 0, "alerts": 0, "settled": 0}
         if open_ids:
             link(self.conn, open_ids)
+            scored_from |= self.start([w for w, first in scored_from.items() if first is None])
             inputs = read_inputs(self.conn, open_ids, fetched_at)
             p = self.scored(open_ids)
             alerted = {
@@ -118,7 +120,8 @@ class Engine:
             running = inputs.filter(
                 pl.col("cancelled_at").is_null() & ~pl.col("watch_id").is_in(list(gone))
             )
-            todo = due(running, fetched_at, {(w, h) for w, hs in p.items() for h in hs})
+            skip = {(w, h) for w in open_ids for h in HORIZONS if h in p[w] or h > scored_from[w]}
+            todo = due(running, fetched_at, skip)
             rows = frame(inputs)
             for h in ORDER:
                 ids = [w for w, m in todo if m == h]
@@ -142,6 +145,20 @@ class Engine:
             (snapshot_id, fetched_at),
         )
         return counts
+
+    def start(self, ids: list[int]) -> dict[int, int]:
+        out = dict.fromkeys(ids, max(HORIZONS))
+        last = self.conn.execute(
+            "SELECT fetched_at FROM engine.progress WHERE source = 'production'"
+        ).fetchone()
+        if ids and last:
+            passed = set(due(read_inputs(self.conn, ids, last[0]), last[0], set()))
+            out = {w: max((h for h in HORIZONS if (w, h) not in passed), default=0) for w in ids}
+        for w, first in out.items():
+            self.conn.execute(
+                "UPDATE engine.watch SET scored_from = %s WHERE watch_id = %s", (first, w)
+            )
+        return out
 
     def scored(self, ids: list[int]) -> dict[int, dict[int, float]]:
         out: dict[int, dict[int, float]] = {w: {} for w in ids}

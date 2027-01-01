@@ -20,6 +20,10 @@ MIGRATIONS = [
     / "services/rt-sink/src/main/resources/db/migration/V4__watch_plan.sql",
     Path(__file__).parents[2]
     / "services/rt-sink/src/main/resources/db/migration/V5__cancellations.sql",
+    Path(__file__).parents[2]
+    / "services/rt-sink/src/main/resources/db/migration/V6__drop_old_days.sql",
+    Path(__file__).parents[2]
+    / "services/rt-sink/src/main/resources/db/migration/V7__late_watches.sql",
 ]
 
 

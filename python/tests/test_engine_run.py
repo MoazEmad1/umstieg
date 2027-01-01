@@ -251,6 +251,35 @@ def test_a_late_train_can_still_be_cancelled_after_its_planned_time(engine):
     assert about(db, ids["B3"])[2] == (None, "cancelled", False)
 
 
+@pytest.mark.parametrize(
+    "moment, before, moments, alert_at",
+    [
+        (20, 1, [20, 10, 5], 10),
+        (20, 0, [10, 5], 5),
+        (10, 1, [10, 5], 5),
+        (10, 0, [5], 5),
+        (5, 0, [], None),
+    ],
+)
+def test_a_late_rider_gets_only_the_moments_left(engine, moment, before, moments, alert_at):
+    eng, db, a1, _ = engine
+    b1 = a1.filter(pl.col("b_trip_id") == "B1").row(0, named=True)
+    last = b1[f"live_at_{moment}"] - timedelta(minutes=before)
+    db.execute("DELETE FROM rt_snapshot WHERE fetched_at > %s", (last,))
+    db.execute("DELETE FROM rt_snapshot_written WHERE snapshot_id::timestamptz > %s", (last,))
+    eng.run_once()
+
+    w = watch(db, b1)
+    eng.scorer = lambda saved, part, h: np.full(part.height, 0.7)
+    add_snapshots(db, f"{last + timedelta(minutes=1):%H:%M}", "11:15")
+    eng.run_once()
+
+    alert, scores, outcome = about(db, w)
+    assert scores == moments
+    assert [a[1] for a in alert] == ([alert_at] if alert_at else [])
+    assert outcome == (None, None, b1["held"])
+
+
 def test_running_again_changes_nothing(engine):
     eng, db, _, _ = engine
     eng.run_once()
