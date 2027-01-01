@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily draw of random umstieg connections
+
+[Timer]
+OnCalendar=*-*-* 18:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

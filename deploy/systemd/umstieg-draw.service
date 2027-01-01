@@ -1,0 +1,12 @@
+[Unit]
+Description=Draw random connections for the umstieg engine to watch
+Wants=network-online.target
+After=network-online.target docker.service
+OnFailure=umstieg-draw-failed.service
+
+[Service]
+Type=oneshot
+User=umstieg
+WorkingDirectory=/home/umstieg/umstieg
+TimeoutStartSec=30min
+ExecStart=/usr/bin/docker compose --profile draw run --rm -T draw

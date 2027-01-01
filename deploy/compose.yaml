@@ -58,3 +58,6 @@ services:
 
   history:
     image: ghcr.io/moazemad1/umstieg-engine:${IMAGE_TAG:-latest}
+
+  draw:
+    image: ghcr.io/moazemad1/umstieg-engine:${IMAGE_TAG:-latest}

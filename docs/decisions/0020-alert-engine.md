@@ -71,3 +71,9 @@ The full day in [0024](../experiments/0024-engine-end-to-end.md) showed four thi
 If someone adds a connection 12 minutes before A arrives, the engine used to score it right away with the model for 20 minutes. I never tested that model so close to the arrival. Now the engine looks at the snapshot before the connection was added. Every moment that had already come by then is left out, and only the later ones are scored.
 
 The alert rule stays the same. At 10 minutes it needs the warning from 20 minutes as well, so a connection that misses the first moment gets its alert at 5 minutes at the earliest. An alert for a cancelled train doesn't depend on the moments and still goes out at once.
+
+**Connections for the next day.** The engine now leaves a connection alone until an hour before A's planned arrival. Nothing happens before that anyway, and this way tomorrow's connections can already be in the table.
+
+**Random connections.** Every evening a job draws the connections for the next day that belong to nobody ([0021](0021-a-telegram-bot-for-riders.md)). It takes one in 60 of the arrivals in the timetable, and then one in 60 of the connections from those arrivals. The draw depends only on the day and the trips, so the same timetable always gives the same connections. They have the day they were drawn for in the table. The ones from riders don't.
+
+**Delay.** The engine writes down when it was done with each snapshot. Next to it, a script on the server saves the CPU time, the free memory and the disk space every minute.

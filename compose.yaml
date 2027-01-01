@@ -222,6 +222,19 @@ services:
       - ./data/datasets/live:/data/datasets/live
     command: [umstieg.engine.history, --out, /data/datasets/live]
 
+  draw:
+    image: umstieg-engine
+    profiles: [draw]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-umstieg}
+      POSTGRES_USER: ${POSTGRES_USER:-umstieg}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    command: [umstieg.engine.draw]
+
   upload:
     build: services/upload
     image: umstieg-upload

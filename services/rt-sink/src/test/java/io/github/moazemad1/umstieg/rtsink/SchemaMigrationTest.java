@@ -65,7 +65,8 @@ class SchemaMigrationTest {
         var tables = jdbc.queryForList(
                 "SELECT tablename FROM pg_tables WHERE schemaname = 'engine'", String.class);
 
-        assertThat(tables).containsExactlyInAnyOrder("watch", "score", "alert", "outbox", "outcome", "progress");
+        assertThat(tables).containsExactlyInAnyOrder("watch", "score", "alert", "outbox", "outcome", "progress",
+                "processed");
     }
 
     @Test

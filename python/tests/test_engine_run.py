@@ -280,6 +280,33 @@ def test_a_late_rider_gets_only_the_moments_left(engine, moment, before, moments
     assert outcome == (None, None, b1["held"])
 
 
+def test_leaves_a_connection_alone_until_an_hour_before(engine):
+    eng, db, _, ids = engine
+    db.execute("DELETE FROM rt_snapshot")
+    db.execute("DELETE FROM rt_snapshot_written")
+    add_snapshots(db, "08:50", "08:59")
+    eng.run_once()
+    before = table(db, "SELECT a_trip_id, scored_from FROM engine.watch")
+    assert before.null_count().row(0) == (len(ids), len(ids))
+
+    add_snapshots(db, "09:00", "11:15")
+    eng.run_once()
+
+    after = table(db, "SELECT a_trip_id, scored_from FROM engine.watch")
+    assert after.rows() == [("A1", 20)] * len(ids)
+    assert table(db, "SELECT count(*) AS n FROM engine.score")["n"][0] == 3 * len(ids)
+
+
+def test_notes_when_it_was_done_with_each_snapshot(engine):
+    eng, db, _, _ = engine
+    n = eng.run_once()
+
+    done = table(db, "SELECT snapshot_id, fetched_at, finished_at FROM engine.processed")
+    assert done.height == n
+    assert done["fetched_at"].max() == at("11:15")
+    assert done.sort("fetched_at")["finished_at"].is_sorted()
+
+
 def test_running_again_changes_nothing(engine):
     eng, db, _, _ = engine
     eng.run_once()

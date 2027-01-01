@@ -1,4 +1,4 @@
-.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load gtfs-upload gtfs-download trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines model calibration unseen fitting constraints repair uncertainty weekend sharpness recent live walk modes decision hold feed-table final-transfers final engine-model engine engine-image history engine-day-riders engine-day engine-day-report engine-morning engine-morning-report server
+.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load gtfs-upload gtfs-download trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines model calibration unseen fitting constraints repair uncertainty weekend sharpness recent live walk modes decision hold feed-table final-transfers final engine-model engine engine-image history draw engine-day-riders engine-day engine-day-report engine-morning engine-morning-report server
 
 up: .env
 	docker compose up -d --wait
@@ -199,6 +199,10 @@ history: .env
 	mkdir -p data/datasets/live
 	docker compose up -d --wait postgres
 	docker compose --profile history run --rm -T history
+
+draw: .env
+	docker compose up -d --wait postgres
+	docker compose --profile draw run --rm -T draw
 
 engine-day-riders: .env
 	mkdir -p data/0024/run

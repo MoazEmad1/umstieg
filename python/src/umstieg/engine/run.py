@@ -18,6 +18,7 @@ from umstieg.walk import EXTRA
 WARN = 0.75
 SURE = 0.5
 SETTLE = timedelta(minutes=60)
+OPEN = timedelta(minutes=60)
 ORDER = tuple(sorted(HORIZONS, reverse=True))
 
 
@@ -92,7 +93,8 @@ class Engine:
         scored_from = dict(
             self.conn.execute(
                 "SELECT watch_id, scored_from FROM engine.watch WHERE done_at IS NULL"
-                " ORDER BY watch_id"
+                " AND a_arr_plan <= %s ORDER BY watch_id",
+                (fetched_at + OPEN,),
             ).fetchall()
         )
         open_ids = list(scored_from)
@@ -142,6 +144,11 @@ class Engine:
             " VALUES ('production', %s, %s)"
             " ON CONFLICT (source) DO UPDATE SET snapshot_id = EXCLUDED.snapshot_id,"
             " fetched_at = EXCLUDED.fetched_at, updated_at = now()",
+            (snapshot_id, fetched_at),
+        )
+        self.conn.execute(
+            "INSERT INTO engine.processed (snapshot_id, fetched_at, finished_at)"
+            " VALUES (%s, %s, clock_timestamp())",
             (snapshot_id, fetched_at),
         )
         return counts
