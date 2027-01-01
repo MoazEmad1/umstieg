@@ -1,0 +1,13 @@
+[Unit]
+Description=Write down CPU time, memory and disk space every minute
+After=local-fs.target
+
+[Service]
+User=umstieg
+WorkingDirectory=/home/umstieg/umstieg
+ExecStart=/home/umstieg/umstieg/deploy/load.sh
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
