@@ -1,4 +1,4 @@
-.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load gtfs-upload gtfs-download trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines model calibration unseen fitting constraints repair uncertainty weekend sharpness recent live walk modes decision hold feed-table final-transfers final engine-model engine engine-image history engine-day-riders engine-day engine-day-report engine-morning engine-morning-report
+.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load gtfs-upload gtfs-download trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines model calibration unseen fitting constraints repair uncertainty weekend sharpness recent live walk modes decision hold feed-table final-transfers final engine-model engine engine-image history engine-day-riders engine-day engine-day-report engine-morning engine-morning-report server
 
 up: .env
 	docker compose up -d --wait
@@ -80,6 +80,11 @@ collector-pull: .env
 	mkdir -p data/raw
 	docker compose --profile collector pull collector
 	docker compose --profile collector up -d --no-build collector
+
+server: .env
+	mkdir -p data/raw data/follow data/datasets/live
+	docker compose pull
+	docker compose up -d --no-build
 
 pack: .env
 	mkdir -p data/archive

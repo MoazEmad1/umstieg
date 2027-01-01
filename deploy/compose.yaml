@@ -1,17 +1,40 @@
+x-logging: &logging
+  options:
+    max-size: 10m
+    max-file: "5"
+
 services:
   postgres:
     command: [postgres, -c, shared_buffers=256MB]
+    restart: unless-stopped
+    logging: *logging
 
   kafka:
     environment:
       KAFKA_HEAP_OPTS: -Xmx512m
+      KAFKA_LOG_RETENTION_HOURS: 48
+      KAFKA_LOG_SEGMENT_BYTES: 268435456
+    restart: unless-stopped
+    logging: *logging
+
+  grafana:
+    profiles: [local]
+
+  gtfs-loader:
+    image: ghcr.io/moazemad1/umstieg-gtfs-loader:${IMAGE_TAG:-latest}
 
   rt-sink:
+    image: ghcr.io/moazemad1/umstieg-rt-sink:${IMAGE_TAG:-latest}
     environment:
       JAVA_TOOL_OPTIONS: -Xmx256m
+    command: [--rt-sink.keep-days=14]
+    logging: *logging
+
+  rt-publisher:
+    image: ghcr.io/moazemad1/umstieg-rt-publisher:${IMAGE_TAG:-latest}
 
   follow:
-    image: umstieg-rt-publisher
+    image: ghcr.io/moazemad1/umstieg-rt-publisher:${IMAGE_TAG:-latest}
     profiles: [live]
     depends_on:
       kafka:
@@ -27,3 +50,11 @@ services:
       - --rt-publisher.follow.state-file=/state/last
       - --rt-publisher.follow.interval=${FOLLOW_INTERVAL:-5s}
     restart: unless-stopped
+    logging: *logging
+
+  engine:
+    image: ghcr.io/moazemad1/umstieg-engine:${IMAGE_TAG:-latest}
+    logging: *logging
+
+  history:
+    image: ghcr.io/moazemad1/umstieg-engine:${IMAGE_TAG:-latest}

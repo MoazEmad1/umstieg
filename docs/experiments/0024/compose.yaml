@@ -7,6 +7,8 @@ services:
   gtfs-loader:
     volumes: !override
       - ./data/0024/gtfs:/data/gtfs
+  rt-sink:
+    command: !reset []
   follow:
     volumes: !override
       - ./data/0024/raw:/data/raw:ro
