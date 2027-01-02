@@ -45,15 +45,15 @@ public class Devices {
         jdbc.sql("DELETE FROM rider.device WHERE device_id = ?").param(id).update();
     }
 
-    boolean subscribe(byte[] id, Subscription subscription) {
-        return jdbc.sql("""
+    void subscribe(byte[] id, Subscription subscription) {
+        jdbc.sql("""
                 UPDATE rider.device SET endpoint = :endpoint, p256dh = :key, auth = :auth
-                WHERE device_id = :id AND (endpoint, p256dh, auth) IS DISTINCT FROM (:endpoint, :key, :auth)""")
+                WHERE device_id = :id""")
                 .param("endpoint", subscription.endpoint())
                 .param("key", subscription.p256dh())
                 .param("auth", subscription.auth())
                 .param("id", id)
-                .update() == 1;
+                .update();
     }
 
     void unsubscribe(byte[] id, String endpoint) {

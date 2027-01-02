@@ -74,7 +74,10 @@ public class AlertSender {
                 devices.unsubscribe(alert.device(), alert.to().endpoint());
                 failed(alert, answer.detail());
             }
-            case FAILED -> failed(alert, answer.detail());
+            case FAILED -> {
+                log.warn("alert watch={} not sent, {}", alert.watchId(), answer.detail());
+                failed(alert, answer.detail());
+            }
         }
     }
 

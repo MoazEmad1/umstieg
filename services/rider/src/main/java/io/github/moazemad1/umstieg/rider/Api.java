@@ -6,6 +6,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,6 +27,7 @@ import io.github.moazemad1.umstieg.timetable.Station;
 @RequestMapping("/api")
 class Api {
 
+    private static final Logger log = LoggerFactory.getLogger(Api.class);
     private static final int MOST_STATIONS = 8;
     private static final Notification WORKS = new Notification("Alerts work", "You'll hear from me if a connection is at risk.", "test");
 
@@ -37,7 +40,7 @@ class Api {
     record Keys(String p256dh, String auth) {
     }
 
-    record Subscribe(String endpoint, Keys keys) {
+    record Subscribe(String endpoint, Keys keys, Boolean test) {
     }
 
     enum Test {
@@ -94,11 +97,16 @@ class Api {
     @PutMapping("/subscription")
     Subscribed subscribe(@RequestAttribute(DeviceCheck.DEVICE) byte[] device, @RequestBody Subscribe request) {
         Subscription subscription = subscription(request);
-        if (!devices.subscribe(device, subscription)) {
+        devices.subscribe(device, subscription);
+        if (Boolean.FALSE.equals(request.test())) {
             return new Subscribed(Test.NOT_NEEDED);
         }
-        boolean sent = push.send(subscription, WORKS, Duration.ofMinutes(1)).result() == PushSender.Result.SENT;
-        return new Subscribed(sent ? Test.SENT : Test.FAILED);
+        PushSender.Answer answer = push.send(subscription, WORKS, Duration.ofMinutes(1));
+        if (answer.result() == PushSender.Result.SENT) {
+            return new Subscribed(Test.SENT);
+        }
+        log.warn("test alert not sent host={} {}", URI.create(subscription.endpoint()).getHost(), answer.detail());
+        return new Subscribed(Test.FAILED);
     }
 
     @GetMapping("/stations")

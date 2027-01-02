@@ -311,13 +311,14 @@ class RiderTest {
     }
 
     @Test
-    void sendsATestMessageToANewAddressOnly() throws Exception {
-        assertThat(subscribe(ONE, "one").body().get("test").asString()).isEqualTo("SENT");
-        assertThat(subscribe(ONE, "one").body().get("test").asString()).isEqualTo("NOT_NEEDED");
+    void sendsATestMessageUntilOneArrived() throws Exception {
         phone.answer = 500;
-        assertThat(subscribe(ONE, "other").body().get("test").asString()).isEqualTo("FAILED");
+        assertThat(subscribe(ONE, "one").body().get("test").asString()).isEqualTo("FAILED");
+        phone.answer = 201;
+        assertThat(subscribe(ONE, "one").body().get("test").asString()).isEqualTo("SENT");
+        assertThat(subscribe(ONE, "one", false).body().get("test").asString()).isEqualTo("NOT_NEEDED");
 
-        assertThat(phone.received).extracting(FakePushService.Received::path).containsExactly("/one", "/other");
+        assertThat(phone.received).extracting(FakePushService.Received::path).containsExactly("/one", "/one");
         assertThat(phone.received.getFirst().message().get("title").asString()).isEqualTo("Alerts work");
     }
 
@@ -440,7 +441,7 @@ class RiderTest {
         sender.sendAll();
         assertThat(phone.received.getFirst().message().get("title").asString()).isEqualTo("M41 at 08:15 is cancelled");
         assertThat(phone.received.getFirst().message().get("body").asString())
-                .isEqualTo("It doesn't stop at U Hermannplatz (Berlin). Next M41: 08:20.");
+                .isEqualTo("It doesn't stop at U Hermannplatz. Next M41: 08:20.");
     }
 
     @Test
@@ -452,6 +453,23 @@ class RiderTest {
 
         assertThat(departure.get("cancelled").asBoolean()).isFalse();
         assertThat(departure.get("expected").asString()).isEqualTo("2026-12-17T07:16:00Z");
+    }
+
+    @Test
+    void servesThePageToAnyone() throws Exception {
+        try (var client = HttpClient.newHttpClient()) {
+            for (var file : Map.of("", "text/html", "app.js", "text/javascript", "text.js", "text/javascript",
+                    "sw.js", "text/javascript", "style.css", "text/css", "icon-180.png", "image/png",
+                    "manifest.json", "application/json").entrySet()) {
+                var response = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/" + file.getKey())).build(),
+                        HttpResponse.BodyHandlers.ofString());
+
+                assertThat(response.statusCode()).as(file.getKey()).isEqualTo(200);
+                assertThat(response.headers().firstValue("Content-Type")).as(file.getKey()).get().asString().startsWith(file.getValue());
+                assertThat(response.headers().firstValue("Cache-Control")).hasValue("no-cache");
+                assertThat(response.headers().firstValue("Content-Security-Policy")).get().asString().startsWith("default-src 'self'");
+            }
+        }
     }
 
     @Test
@@ -502,7 +520,11 @@ class RiderTest {
     }
 
     private Reply subscribe(String token, String name) throws Exception {
-        return call("PUT", "/subscription", token, Map.of("endpoint", phone.origin() + "/" + name,
+        return subscribe(token, name, true);
+    }
+
+    private Reply subscribe(String token, String name, boolean test) throws Exception {
+        return call("PUT", "/subscription", token, Map.of("endpoint", phone.origin() + "/" + name, "test", test,
                 "keys", Map.of("p256dh", PushKeys.encode(phone.phone.publicBytes()), "auth", PushKeys.encode(phone.secret))));
     }
 

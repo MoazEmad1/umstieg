@@ -10,6 +10,11 @@ spring:
   threads:
     virtual:
       enabled: true
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          no-cache: true
 
 rider:
   code: ${RIDER_CODE:}

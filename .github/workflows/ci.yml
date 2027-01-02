@@ -19,6 +19,10 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew build
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - run: node --test "services/rider/src/test/js/*.mjs"
 
   python:
     runs-on: ubuntu-latest

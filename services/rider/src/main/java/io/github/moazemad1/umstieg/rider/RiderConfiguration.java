@@ -7,6 +7,7 @@ import java.time.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -16,6 +17,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import jakarta.servlet.Filter;
+import jakarta.servlet.http.HttpServletResponse;
 import tools.jackson.databind.json.JsonMapper;
 
 @Configuration(proxyBeanMethods = false)
@@ -68,6 +71,18 @@ class RiderConfiguration {
     @Bean
     OldDevices oldDevices(Devices devices, Clock clock) {
         return new OldDevices(devices, clock);
+    }
+
+    @Bean
+    FilterRegistrationBean<Filter> securityHeaders() {
+        return new FilterRegistrationBean<>((request, response, chain) -> {
+            var headers = (HttpServletResponse) response;
+            headers.setHeader("Content-Security-Policy",
+                    "default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+            headers.setHeader("X-Content-Type-Options", "nosniff");
+            headers.setHeader("Referrer-Policy", "no-referrer");
+            chain.doFilter(request, response);
+        });
     }
 
     @Bean

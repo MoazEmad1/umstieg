@@ -21,7 +21,7 @@ final class AlertText {
         if (c.state() == Connection.State.CANCELLED) {
             Leg off = a.cancelled() ? a : b;
             title = off.line() + " at " + CLOCK.format(off.planned()) + " is cancelled";
-            body.append("It doesn't stop at ").append(off.station()).append(". ");
+            body.append("It doesn't stop at ").append(off.station().replaceFirst(" \\(Berlin\\)$", "")).append(". ");
         } else {
             title = b.line() + " at " + CLOCK.format(b.time()) + " is at risk";
             body.append(chance(c.chance())).append(" to catch it. ").append(arrives(a)).append(' ');

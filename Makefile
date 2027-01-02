@@ -14,6 +14,7 @@ logs:
 
 test:
 	./gradlew build
+	node --test "services/rider/src/test/js/*.mjs"
 	docker build -q -t umstieg-upload services/upload
 	docker run --rm --entrypoint sh -v "$(CURDIR)/services/upload:/t:ro" umstieg-upload /t/test.sh
 	$(MAKE) py-test
