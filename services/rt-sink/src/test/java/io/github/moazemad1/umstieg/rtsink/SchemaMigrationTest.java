@@ -70,6 +70,14 @@ class SchemaMigrationTest {
     }
 
     @Test
+    void createsTheRiderTablesInTheirOwnSchema() {
+        var tables = jdbc.queryForList(
+                "SELECT tablename FROM pg_tables WHERE schemaname = 'rider'", String.class);
+
+        assertThat(tables).containsExactlyInAnyOrder("device", "connection");
+    }
+
+    @Test
     void allowsOneAlertPerWatchAndOnlyAtAScoredMoment() {
         long watch = jdbc.queryForObject("""
                 INSERT INTO engine.watch (a_route_id, a_stop_id, a_arr_plan, b_route_id, b_stop_id, b_dep_plan, b_last_stop_id)
