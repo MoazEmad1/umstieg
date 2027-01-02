@@ -36,6 +36,7 @@ class FakePushService implements AutoCloseable {
     final byte[] secret = new byte[16];
     final List<Received> received = new ArrayList<>();
     volatile int answer = 201;
+    volatile int goneAtFirst;
 
     private final HttpServer server;
 
@@ -59,7 +60,7 @@ class FakePushService implements AutoCloseable {
             Headers headers = exchange.getRequestHeaders();
             received.add(new Received(exchange.getRequestURI().getPath(), headers, JSON.readTree(decrypt(body)),
                     claims(headers.getFirst("Authorization"))));
-            exchange.sendResponseHeaders(answer, -1);
+            exchange.sendResponseHeaders(received.size() <= goneAtFirst ? 410 : answer, -1);
         } catch (GeneralSecurityException e) {
             throw new IOException(e);
         }

@@ -5,6 +5,7 @@ import java.security.GeneralSecurityException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.locks.LockSupport;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -101,7 +102,7 @@ class Api {
         if (Boolean.FALSE.equals(request.test())) {
             return new Subscribed(Test.NOT_NEEDED);
         }
-        PushSender.Answer answer = push.send(subscription, WORKS, Duration.ofMinutes(1));
+        PushSender.Answer answer = sendTest(subscription);
         if (answer.result() == PushSender.Result.SENT) {
             return new Subscribed(Test.SENT);
         }
@@ -145,6 +146,15 @@ class Api {
         if (!connections.remove(device, id)) {
             throw new Refused(HttpStatus.NOT_FOUND, "unknown connection");
         }
+    }
+
+    private PushSender.Answer sendTest(Subscription to) {
+        PushSender.Answer answer = push.send(to, WORKS, Duration.ofMinutes(1));
+        for (int again = 0; again < 5 && answer.result() == PushSender.Result.GONE; again++) {
+            LockSupport.parkNanos(Duration.ofSeconds(1).toNanos());
+            answer = push.send(to, WORKS, Duration.ofMinutes(1));
+        }
+        return answer;
     }
 
     private Subscription subscription(Subscribe request) {

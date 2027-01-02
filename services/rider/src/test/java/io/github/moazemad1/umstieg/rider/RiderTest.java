@@ -139,6 +139,7 @@ class RiderTest {
         owner.sql("TRUNCATE rider.device, engine.watch, rt_trip_latest, rt_stop_time_latest CASCADE").update();
         phone.received.clear();
         phone.answer = 201;
+        phone.goneAtFirst = 0;
         time.set("08:00");
         register(ONE);
     }
@@ -320,6 +321,14 @@ class RiderTest {
 
         assertThat(phone.received).extracting(FakePushService.Received::path).containsExactly("/one", "/one");
         assertThat(phone.received.getFirst().message().get("title").asString()).isEqualTo("Alerts work");
+    }
+
+    @Test
+    void repeatsTheTestMessageForANewAddress() throws Exception {
+        phone.goneAtFirst = 2;
+
+        assertThat(subscribe(ONE, "one").body().get("test").asString()).isEqualTo("SENT");
+        assertThat(phone.received).hasSize(3);
     }
 
     @Test
