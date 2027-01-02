@@ -174,6 +174,30 @@ class TimetableTest {
         return LocalDateTime.parse(berlin).atZone(ZoneId.of("Europe/Berlin")).toInstant();
     }
 
+    @Test
+    void picksTheStopInTheMiddle() {
+        jdbc.sql("""
+                UPDATE gtfs_stop s SET stop_lat = p.lat, stop_lon = p.lon
+                FROM (VALUES ('de:11000:900078101::1', 52.480, 13.420), ('de:11000:900078101::3', 52.486, 13.424),
+                             ('de:11000:900078170::1', 52.490, 13.428)) p (stop_id, lat, lon)
+                WHERE s.stop_id = p.stop_id""").update();
+        var timetable = Timetable.latest(jdbc);
+
+        assertThat(timetable.middle(HERMANNPLATZ.stopIds())).contains(new Place(52.486, 13.424));
+        assertThat(timetable.middle(List.of("de:11000:900078170::1", "nowhere"))).contains(new Place(52.490, 13.428));
+        assertThat(timetable.middle(List.of("de:11000:900012103::1"))).isEmpty();
+    }
+
+    @Test
+    void knowsWhereYouCanChange() {
+        transfer("de:11000:900078101::3", "de:11000:900012103::1", 300);
+        var timetable = Timetable.latest(jdbc);
+
+        assertThat(timetable.isChange("de:11000:900078101::3", "de:11000:900078101::1")).isTrue();
+        assertThat(timetable.isChange("de:11000:900078101::3", "de:11000:900012103::1")).isTrue();
+        assertThat(timetable.isChange("de:11000:900012103::1", "de:11000:900078101::3")).isFalse();
+    }
+
     private static void feed(String name) {
         long id = jdbc.sql("INSERT INTO gtfs_feed (sha256, archive_path, size_bytes) VALUES (?, ?, 1) RETURNING feed_id")
                 .params(name, name + ".zip").query(Long.class).single();

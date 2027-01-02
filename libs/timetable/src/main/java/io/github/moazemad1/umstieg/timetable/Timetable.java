@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 
@@ -181,6 +182,25 @@ public class Timetable {
                             rs.getString("last_stop_id"), listed == null ? DEFAULT_WALK_SECONDS : listed, listed != null);
                 })
                 .list();
+    }
+
+    public boolean isChange(String fromStopId, String toStopId) {
+        return walksFrom(fromStopId).containsKey(toStopId);
+    }
+
+    public Optional<Place> middle(List<String> stopIds) {
+        return jdbc.sql("""
+                SELECT stop_lat, stop_lon FROM (
+                  SELECT stop_id, stop_lat, stop_lon, avg(stop_lat) OVER () AS lat, avg(stop_lon) OVER () AS lon
+                  FROM gtfs_stop
+                  WHERE feed_id = :feed AND stop_id = ANY(:stops) AND stop_lat IS NOT NULL AND stop_lon IS NOT NULL
+                ) s
+                ORDER BY power(stop_lat - lat, 2) + power((stop_lon - lon) * cos(radians(lat)), 2), stop_id
+                LIMIT 1""")
+                .param("feed", feedId)
+                .param("stops", stopIds.toArray(String[]::new))
+                .query((rs, row) -> new Place(rs.getDouble("stop_lat"), rs.getDouble("stop_lon")))
+                .optional();
     }
 
     private Map<String, Integer> walksFrom(String stopId) {
