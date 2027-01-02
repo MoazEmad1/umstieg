@@ -43,6 +43,17 @@ class SchemaMigrationTest {
     }
 
     @Test
+    void everyFeedGetsTheIndexByStop() {
+        jdbc.execute("CREATE TABLE gtfs_stop_time_indexed PARTITION OF gtfs_stop_time FOR VALUES IN (99)");
+
+        var indexes = jdbc.queryForList(
+                "SELECT indexdef FROM pg_indexes WHERE tablename = 'gtfs_stop_time_indexed'", String.class);
+
+        assertThat(indexes).anyMatch(definition -> definition.endsWith("(stop_id, departure_time)"));
+        jdbc.execute("DROP TABLE gtfs_stop_time_indexed");
+    }
+
+    @Test
     void deletingFeedRemovesItsStopTimes() {
         long feedId = jdbc.queryForObject(
                 "INSERT INTO gtfs_feed (sha256, archive_path, size_bytes) VALUES ('abc', 'x.zip', 1) RETURNING feed_id",

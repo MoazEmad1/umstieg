@@ -27,3 +27,6 @@ project(":rt-sink").projectDir = file("services/rt-sink")
 
 include("feed-archive")
 project(":feed-archive").projectDir = file("libs/feed-archive")
+
+include("timetable")
+project(":timetable").projectDir = file("libs/timetable")
