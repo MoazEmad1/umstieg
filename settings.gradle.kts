@@ -25,6 +25,9 @@ project(":rt-publisher").projectDir = file("services/rt-publisher")
 include("rt-sink")
 project(":rt-sink").projectDir = file("services/rt-sink")
 
+include("rider")
+project(":rider").projectDir = file("services/rider")
+
 include("feed-archive")
 project(":feed-archive").projectDir = file("libs/feed-archive")
 

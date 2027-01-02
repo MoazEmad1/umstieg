@@ -56,6 +56,13 @@ services:
     image: ghcr.io/moazemad1/umstieg-engine:${IMAGE_TAG:-latest}
     logging: *logging
 
+  rider:
+    image: ghcr.io/moazemad1/umstieg-rider:${IMAGE_TAG:-latest}
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx128m
+    mem_limit: 384m
+    logging: *logging
+
   history:
     image: ghcr.io/moazemad1/umstieg-engine:${IMAGE_TAG:-latest}
 

@@ -103,6 +103,9 @@ jobs:
           - name: rt-sink
             context: .
             file: services/rt-sink/Dockerfile
+          - name: rider
+            context: .
+            file: services/rider/Dockerfile
           - name: engine
             context: python
             file: python/Dockerfile

@@ -12,8 +12,8 @@ A native app I install myself doesn't solve it. With a free Apple account there 
 - The server sends notifications itself with the Web Push standard. Only an alert becomes a notification. New scores just show up in the app while it's open.
 - It's one new Java service, `rider`, with the page and a small JSON API. It's plain HTML, CSS and JavaScript, without a framework or a build step. Searching stations and trips is in a library of its own, `timetable`.
 - The server gets a public address: the free name Azure gives a VM, with a certificate from Let's Encrypt. A small web server, Caddy, holds the certificate and is the only thing that listens on the open port. Kafka and Postgres stay closed.
-- The service has its own database user. It can read the timetable and the scores and add connections, nothing else. Its memory is capped like the others', so it can't push out the collector.
-- There are no accounts. The app makes up a random ID on the phone, and the server stores it with the notification address and the connections. Both are deleted a day after the last connection ended, or right away with a button.
+- The service has its own database user. It can read the timetable, the live times and the scores, add connections and mark alerts as sent, nothing else. Its memory is capped like the others', so it can't push out the collector.
+- There are no accounts. The app makes up a random ID on the phone, and the server stores a hash of it with the notification address and the connections. Both are deleted a day after the last connection ended, or right away with a button.
 - Until the two live weeks are over, the app only opens with a code that I give out. Before it opens to everyone, it gets a privacy page.
 
 These parts of 0021 stay: it only offers connections the engine can score, what an alert says, at most five open connections, no alert after the second trip has left, sending again after a timeout, and the random connections every day.

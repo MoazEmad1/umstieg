@@ -1,4 +1,4 @@
-.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load gtfs-upload gtfs-download trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines model calibration unseen fitting constraints repair uncertainty weekend sharpness recent live walk modes decision hold feed-table final-transfers final engine-model engine engine-image history draw engine-day-riders engine-day engine-day-report engine-morning engine-morning-report server
+.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load gtfs-upload gtfs-download trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines model calibration unseen fitting constraints repair uncertainty weekend sharpness recent live walk modes decision hold feed-table final-transfers final engine-model engine engine-image history draw rider rider-role rider-keys engine-day-riders engine-day engine-day-report engine-morning engine-morning-report server
 
 up: .env
 	docker compose up -d --wait
@@ -203,6 +203,16 @@ history: .env
 draw: .env
 	docker compose up -d --wait postgres
 	docker compose --profile draw run --rm -T draw
+
+rider: .env
+	docker compose --profile rider up -d --build rider
+
+rider-role: .env
+	set -a && . ./.env && set +a && test -n "$$RIDER_DB_PASSWORD" && docker compose exec -T -e RIDER_DB_PASSWORD postgres \
+		sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"' < deploy/rider-role.sql
+
+rider-keys: .env
+	docker compose --profile rider run --rm --no-deps --build rider keys
 
 engine-day-riders: .env
 	mkdir -p data/0024/run

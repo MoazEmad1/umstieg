@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: rider
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:umstieg}
+    username: rider
+    password: ${RIDER_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 5
+  threads:
+    virtual:
+      enabled: true
+
+rider:
+  code: ${RIDER_CODE:}
+  push:
+    public-key: ${RIDER_PUSH_PUBLIC_KEY:}
+    private-key: ${RIDER_PUSH_PRIVATE_KEY:}
+    contact: https://github.com/MoazEmad1/umstieg
+    services:
+      - https://fcm.googleapis.com
+      - https://.push.apple.com
+      - https://.push.services.mozilla.com
+      - https://.notify.windows.com

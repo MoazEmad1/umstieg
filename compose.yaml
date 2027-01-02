@@ -235,6 +235,26 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     command: [umstieg.engine.draw]
 
+  rider:
+    build:
+      context: .
+      dockerfile: services/rider/Dockerfile
+    image: umstieg-rider
+    profiles: [rider]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-umstieg}
+      RIDER_DB_PASSWORD: ${RIDER_DB_PASSWORD:-}
+      RIDER_CODE: ${RIDER_CODE:-}
+      RIDER_PUSH_PUBLIC_KEY: ${RIDER_PUSH_PUBLIC_KEY:-}
+      RIDER_PUSH_PRIVATE_KEY: ${RIDER_PUSH_PRIVATE_KEY:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+    restart: unless-stopped
+
   upload:
     build: services/upload
     image: umstieg-upload
