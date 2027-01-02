@@ -19,8 +19,9 @@ Short records of why things are the way they are. I don't add a new tool or serv
 - [0015](0015-quieter-alerts.md) Quieter alerts
 - [0016](0016-python-with-uv.md) Python with uv for Phase 2
 - [0017](0017-live-input-from-the-collector.md) Live input from the collector's files
-- [0018](0018-alternatives-from-the-vbb-api.md) Alternatives from VBB's official API
+- [0018](0018-alternatives-from-the-vbb-api.md) Alternatives from VBB's official API (superseded by 0023)
 - [0019](0019-phase-3-on-a-larger-azure-vm.md) Phase 3 on a larger Azure VM
 - [0020](0020-alert-engine.md) The alert engine
 - [0021](0021-a-telegram-bot-for-riders.md) A Telegram bot for riders (superseded by 0022)
 - [0022](0022-a-web-app-on-the-home-screen.md) A web app on the home screen
+- [0023](0023-routes-from-transitous.md) Routes from Transitous

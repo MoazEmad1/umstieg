@@ -1,6 +1,6 @@
 # 0018: Alternatives from VBB's official API
 
-Status: Accepted · 2026-12-17
+Status: Superseded by [0023](0023-routes-from-transitous.md) · 2026-12-17
 
 ## Context
 When a connection is likely to break, an alert should say what to do instead. 0009 rules out building a router, so the alternative has to come from an existing journey planner. Two can be reached from code.
