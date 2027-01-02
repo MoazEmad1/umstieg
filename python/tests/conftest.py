@@ -29,6 +29,7 @@ MIGRATIONS = [
     Path(__file__).parents[2]
     / "services/rt-sink/src/main/resources/db/migration/V8__random_connections.sql",
     Path(__file__).parents[2] / "services/rt-sink/src/main/resources/db/migration/V9__riders.sql",
+    Path(__file__).parents[2] / "services/rt-sink/src/main/resources/db/migration/V10__routes.sql",
 ]
 
 
