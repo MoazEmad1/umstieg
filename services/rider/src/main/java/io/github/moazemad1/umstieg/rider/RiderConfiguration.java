@@ -3,6 +3,7 @@ package io.github.moazemad1.umstieg.rider;
 import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,24 +54,42 @@ class RiderConfiguration {
 
     @Bean
     Connections connections(JdbcClient jdbc, TransactionTemplate transactions, CurrentTimetable timetable,
-            LiveTimes live, Clock clock) {
-        return new Connections(jdbc, transactions, timetable, live, clock);
+            LiveTimes live, JsonMapper json, Clock clock) {
+        return new Connections(jdbc, transactions, timetable, live, json, clock);
     }
 
     @Bean
-    PushSender pushSender(RiderProperties properties, Clock clock) {
-        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-        return new PushSender(client, properties.push(), JsonMapper.builder().build(), clock);
+    HttpClient httpClient() {
+        return HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     }
 
     @Bean
-    AlertSender alertSender(JdbcClient jdbc, Connections connections, Devices devices, PushSender push, Clock clock) {
-        return new AlertSender(jdbc, connections, devices, push, clock);
+    SearchLimit searchLimit(JdbcClient jdbc, TransactionTemplate transactions, RiderProperties properties, Clock clock) {
+        return new SearchLimit(jdbc, transactions, properties.routes(), clock);
     }
 
     @Bean
-    OldDevices oldDevices(Devices devices, Clock clock) {
-        return new OldDevices(devices, clock);
+    Journeys journeys(JdbcClient jdbc, TransactionTemplate transactions, CurrentTimetable timetable, LiveTimes live,
+            Connections connections, HttpClient client, RiderProperties properties, SearchLimit limit, JsonMapper json,
+            Clock clock) {
+        return new Journeys(jdbc, transactions, timetable, live, connections,
+                new Transitous(client, properties.routes(), json), limit, json, clock);
+    }
+
+    @Bean
+    PushSender pushSender(HttpClient client, RiderProperties properties, JsonMapper json, Clock clock) {
+        return new PushSender(client, properties.push(), json, clock);
+    }
+
+    @Bean
+    AlertSender alertSender(JdbcClient jdbc, Connections connections, Journeys journeys, Devices devices,
+            PushSender push, Clock clock) {
+        return new AlertSender(jdbc, connections, journeys, devices, push, clock);
+    }
+
+    @Bean
+    OldData oldData(Devices devices, Journeys journeys, SearchLimit limit, Clock clock) {
+        return new OldData(devices, journeys, limit, clock);
     }
 
     @Bean
@@ -95,23 +114,28 @@ class RiderConfiguration {
         };
     }
 
-    static class OldDevices {
+    static class OldData {
 
-        private static final Logger log = LoggerFactory.getLogger(OldDevices.class);
+        private static final Logger log = LoggerFactory.getLogger(OldData.class);
 
         private final Devices devices;
+        private final Journeys journeys;
+        private final SearchLimit limit;
         private final Clock clock;
 
-        OldDevices(Devices devices, Clock clock) {
+        OldData(Devices devices, Journeys journeys, SearchLimit limit, Clock clock) {
             this.devices = devices;
+            this.journeys = journeys;
+            this.limit = limit;
             this.clock = clock;
         }
 
         @Scheduled(cron = "0 40 * * * *")
         void delete() {
-            int deleted = devices.deleteOld(clock.instant().minus(Connections.KEPT));
+            Instant before = clock.instant().minus(Connections.KEPT);
+            int deleted = journeys.deleteOld(before) + devices.deleteOld(before) + limit.deleteOld();
             if (deleted > 0) {
-                log.info("deleted {} old connections and devices", deleted);
+                log.info("deleted {} old rows", deleted);
             }
         }
     }

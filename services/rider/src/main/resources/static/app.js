@@ -261,7 +261,7 @@ async function refresh() {
       open.length > 0 && h('ul', { class: 'cards' }, open.map(c => card(c, now))),
       open.length === 0 && h('p', { class: 'lead' },
         'Pick the trip you arrive with and the one you change to. I check the connection 20, 10 and 5 minutes before you arrive, and only write when it is at risk.'),
-      open.length < 5 && button('Add a connection', () => go('station'), 'main', { 'data-key': 'add' }),
+      open.length < 10 && button('Add a connection', () => go('station'), 'main', { 'data-key': 'add' }),
       over.length > 0 && [h('h2', null, 'Earlier'), h('ul', { class: 'cards' }, over.map(c => card(c, now)))],
       installNote(),
       button('About and my data', () => go('about'), 'link', { 'data-key': 'about' }),

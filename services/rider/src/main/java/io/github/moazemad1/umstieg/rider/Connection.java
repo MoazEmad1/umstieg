@@ -11,7 +11,10 @@ record Connection(
         Integer chance,
         Integer scoredMinutesBefore,
         Instant alertedAt,
-        Leg next) {
+        Leg next,
+        Way wayOn,
+        Long journeyId,
+        Integer change) {
 
     enum State {
         WAITING, WATCHED, AT_RISK, CANCELLED, TAKEN_BACK, OVER

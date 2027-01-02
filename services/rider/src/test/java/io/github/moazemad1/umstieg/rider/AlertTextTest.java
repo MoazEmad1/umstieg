@@ -46,7 +46,7 @@ class AlertTextTest {
     }
 
     private static Notification text(State state, Leg a, Leg b, Double p, Leg next) {
-        return AlertText.of(new Connection(7, state, a, b, 180, Connection.rounded(p), 10, Instant.EPOCH, next));
+        return AlertText.of(new Connection(7, state, a, b, 180, Connection.rounded(p), 10, Instant.EPOCH, next, null, null, null));
     }
 
     private static Leg leg(String line, String planned, String expected, boolean cancelled) {

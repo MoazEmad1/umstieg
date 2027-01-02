@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -52,9 +53,12 @@ class RiderTest {
     private static final String U8_PLATFORM = "de:11000:900078101::3";
     private static final String BUS_STOP = "de:11000:900078170::1";
     private static final String BUS_END = "de:11000:900012103::1";
+    private static final String NEARBY = "de:11000:900012199::1";
+    private static final String WANNSEE = "de:11000:900053301::1";
     private static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18.6");
     private static final PushKeys keys = PushKeys.generate();
     private static final FakePushService phone;
+    private static final FakePlanner planner;
     private static final JdbcClient owner;
     private static final TestClock time = new TestClock();
 
@@ -71,6 +75,7 @@ class RiderTest {
                     postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword()));
             loadTimetable();
             phone = new FakePushService();
+            planner = new FakePlanner();
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
@@ -120,6 +125,10 @@ class RiderTest {
         registry.add("rider.push.public-key", keys::publicText);
         registry.add("rider.push.private-key", keys::privateText);
         registry.add("rider.push.services", phone::origin);
+        registry.add("rider.routes.url", planner::url);
+        registry.add("rider.routes.per-day", () -> 6);
+        registry.add("rider.routes.kept-for-alerts", () -> 1);
+        registry.add("rider.routes.per-phone", () -> 3);
     }
 
     @LocalServerPort
@@ -132,14 +141,18 @@ class RiderTest {
     Devices devices;
 
     @Autowired
+    Journeys journeys;
+
+    @Autowired
     JdbcClient jdbc;
 
     @BeforeEach
     void start() throws Exception {
-        owner.sql("TRUNCATE rider.device, engine.watch, rt_trip_latest, rt_stop_time_latest CASCADE").update();
+        owner.sql("TRUNCATE rider.device, rider.route_search, engine.watch, rt_trip_latest, rt_stop_time_latest CASCADE").update();
         phone.received.clear();
         phone.answer = 201;
         phone.goneAtFirst = 0;
+        planner.reset();
         time.set("08:00");
         register(ONE);
     }
@@ -255,8 +268,8 @@ class RiderTest {
     }
 
     @Test
-    void allowsFiveOpenConnections() throws Exception {
-        for (int walk : List.of(60, 120, 180, 240, 300)) {
+    void allowsTenOpenConnections() throws Exception {
+        for (int walk = 60; walk <= 330; walk += 30) {
             assertThat(add(ONE, "08:10", "08:20", walk).status()).isEqualTo(201);
         }
 
@@ -292,13 +305,19 @@ class RiderTest {
     void forgetsAPhone() throws Exception {
         add(ONE, "08:10", "08:15");
         subscribe(ONE, "one");
+        planner.options = List.of(twoChanges());
+        var found = search(ONE).body();
+        pick(ONE, found);
 
         assertThat(call("DELETE", "/device", ONE, null).status()).isEqualTo(204);
 
         assertThat(call("GET", "/connections", ONE, null).status()).isEqualTo(401);
         assertThat(rows("rider.device")).isZero();
         assertThat(rows("rider.connection")).isZero();
-        assertThat(rows("engine.watch")).isOne();
+        assertThat(rows("rider.journey")).isZero();
+        assertThat(rows("engine.watch")).isEqualTo(2);
+        register(ONE);
+        assertThat(pick(ONE, found).status()).isEqualTo(410);
     }
 
     @Test
@@ -465,6 +484,263 @@ class RiderTest {
     }
 
     @Test
+    void findsRoutesAndSaysWhichChangesItCanWatch() throws Exception {
+        planner.options = List.of(twoChanges(), FakePlanner.option("08:05", "08:59", FakePlanner.trip("BUS", "N8", BUS_END, "08:02", WANNSEE, "08:59")));
+
+        var reply = search(ONE);
+
+        assertThat(reply.status()).isEqualTo(200);
+        var routes = list(reply.body().get("routes"));
+        assertThat(routes).hasSize(2);
+        var route = routes.getFirst();
+        assertThat(route.get("walkBefore").asInt()).isEqualTo(120);
+        assertThat(route.get("walkAfter").asInt()).isEqualTo(60);
+        assertThat(list(route.get("rides"))).extracting(r -> r.get("from").get("line").asString(),
+                r -> r.get("from").get("station").asString(), r -> r.get("from").get("planned").asString(),
+                r -> r.get("to").get("station").asString(), r -> r.get("to").get("routeId").asString()).containsExactly(
+                        tuple("U8", "U Schönleinstr. (Berlin)", "2026-12-17T07:08:00Z", "U Hermannplatz (Berlin)", "u8"),
+                        tuple("M41", "U Hermannplatz (Berlin)", "2026-12-17T07:15:00Z", "U Schönleinstr. (Berlin)", "m41"),
+                        tuple("S9", "S Nearby (Berlin)", "2026-12-17T07:55:00Z", "S Wannsee (Berlin)", "s9"));
+        assertThat(list(route.get("changes"))).extracting(c -> c.get("walkSeconds").asInt(),
+                c -> c.get("unwatched").asString(null)).containsExactly(tuple(180, null), tuple(180, "TWO_STOPS"));
+        assertThat(list(routes.getLast().get("changes"))).isEmpty();
+        assertThat(rows("engine.watch")).isZero();
+        var asked = planner.asked.getFirst();
+        assertThat(asked.agent()).isEqualTo("umstieg/1.0 (+https://github.com/MoazEmad1/umstieg)");
+        assertThat(asked.query()).containsEntry("fromPlace", "52.493,13.422").containsEntry("toPlace", "52.421,13.179")
+                .containsEntry("time", "2026-12-17T07:00:00Z").containsEntry("minTransferTime", "3");
+        assertThat(asked.query().get("transitModes").split(",")).contains("SUBWAY", "REGIONAL_RAIL").hasSize(6);
+    }
+
+    @Test
+    void saysWhenAChangeIsNotInTheTimetableOrTooSoon() throws Exception {
+        planner.options = List.of(
+                FakePlanner.option("08:05", "08:59", u8(), FakePlanner.trip("BUS", "M41", BUS_STOP, "08:16", BUS_END, "08:50")),
+                FakePlanner.option("08:05", "08:59", u8(), FakePlanner.trip("BUS", "X9", BUS_STOP, "08:15", BUS_END, "08:50")),
+                FakePlanner.option("08:05", "08:59", FakePlanner.trip("SUBWAY", "U1", BUS_END, "08:08", U8_PLATFORM, "08:10"), m41()));
+        assertThat(list(search(ONE).body().get("routes")))
+                .extracting(r -> r.get("changes").get(0).get("unwatched").asString(null)).containsOnly("NOT_FOUND");
+
+        planner.options = List.of(FakePlanner.option("08:07", "08:50", u8(), m41()));
+        time.set("08:06");
+        var late = search(ONE).body();
+
+        assertThat(late.get("routes").get(0).get("changes").get(0).get("unwatched").asString()).isEqualTo("TOO_SOON");
+        var refused = pick(ONE, late);
+        assertThat(refused.status()).isEqualTo(422);
+        assertThat(refused.body().get("error").asString()).isEqualTo("nothing to watch");
+    }
+
+    @Test
+    void leavesOutRoutesThatCannotBeUsed() throws Exception {
+        planner.options = List.of(
+                FakePlanner.option("08:05", "08:59", FakePlanner.walk(900)),
+                FakePlanner.option("08:05", "08:59", u8().replace("\"cancelled\": false", "\"cancelled\": true"), m41()),
+                FakePlanner.option("08:05", "08:59", FakePlanner.trip("ODM", "taxi", BUS_END, "08:08", WANNSEE, "08:10")));
+
+        assertThat(list(search(ONE).body().get("routes"))).isEmpty();
+    }
+
+    @Test
+    void watchesEveryChangeOfARoute() throws Exception {
+        planner.options = List.of(twoChanges());
+        var found = search(ONE).body();
+
+        var added = pick(ONE, found);
+        var again = pick(ONE, found);
+
+        assertThat(added.status()).isEqualTo(201);
+        assertThat(again.body().get("id")).isEqualTo(added.body().get("id"));
+        assertThat(owner.sql("""
+                SELECT concat_ws(' ', a_route_id, a_stop_id, a_arr_plan AT TIME ZONE 'UTC', b_route_id, b_stop_id,
+                                 b_dep_plan AT TIME ZONE 'UTC', b_last_stop_id, walk_seconds)
+                FROM engine.watch""").query(String.class).single())
+                .isEqualTo("u8 " + U8_PLATFORM + " 2026-12-17 07:10:00 m41 " + BUS_STOP + " 2026-12-17 07:15:00 " + BUS_END + " 180");
+        delay("u8-0810", "u8", U8_PLATFORM, "08:10", 180, "arrival");
+        delay("s9-0855", "s9", WANNSEE, "09:20", 240, "arrival");
+        var overview = call("GET", "/connections", ONE, null).body();
+        assertThat(list(overview.get("connections"))).isEmpty();
+        var journey = overview.get("journeys").get(0);
+        assertThat(journey.get("to").asString()).isEqualTo("S Wannsee (Berlin)");
+        assertThat(journey.get("over").asBoolean()).isFalse();
+        assertThat(journey.get("rides").get(0).get("to").get("expected").asString()).isEqualTo("2026-12-17T07:13:00Z");
+        assertThat(journey.get("rides").get(2).get("to").get("expected").asString()).isEqualTo("2026-12-17T08:24:00Z");
+        assertThat(journey.get("changes").get(0).get("connection").get("state").asString()).isEqualTo("WAITING");
+        assertThat(journey.get("changes").get(1).get("connection").isNull()).isTrue();
+        time.set("09:26");
+        assertThat(call("GET", "/connections", ONE, null).body().get("journeys").get(0).get("over").asBoolean()).isTrue();
+    }
+
+    @Test
+    void usesTheWalkingTimeOfTheRider() throws Exception {
+        planner.options = List.of(twoChanges());
+
+        var slow = search(ONE, "U Schönleinstr. (Berlin)", "S Wannsee (Berlin)", 250).body();
+
+        assertThat(planner.asked.getFirst().query()).containsEntry("minTransferTime", "5");
+        assertThat(list(slow.get("routes").get(0).get("changes"))).extracting(c -> c.get("walkSeconds").asInt()).containsOnly(250);
+        var fast = search(ONE, "U Schönleinstr. (Berlin)", "S Wannsee (Berlin)", 60).body();
+        assertThat(list(fast.get("routes").get(0).get("changes"))).extracting(c -> c.get("walkSeconds").asInt())
+                .containsExactly(180, 60);
+    }
+
+    @Test
+    void asksFromTheNextFullMinute() throws Exception {
+        planner.options = List.of(twoChanges());
+        time.set("08:04:10.123456");
+        assertThat(list(search(ONE).body().get("routes"))).hasSize(1);
+        time.set("08:05:10.123456");
+        assertThat(list(search(ONE).body().get("routes"))).isEmpty();
+
+        assertThat(planner.asked).extracting(a -> a.query().get("time"))
+                .containsExactly("2026-12-17T07:05:00Z", "2026-12-17T07:06:00Z");
+    }
+
+    @Test
+    void refusesSearchesThatMakeNoSense() throws Exception {
+        assertThat(search(ONE, "Nowhere", "S Wannsee (Berlin)", null).status()).isEqualTo(404);
+        assertThat(search(ONE, null, "S Wannsee (Berlin)", null).status()).isEqualTo(404);
+        assertThat(search(ONE, "S Wannsee (Berlin)", "S Wannsee (Berlin)", null).status()).isEqualTo(422);
+        assertThat(search(ONE, "U Hermannplatz (Berlin)", "S Wannsee (Berlin)", 30).status()).isEqualTo(422);
+        assertThat(call("POST", "/routes", ONE, Map.of("from", "U Hermannplatz (Berlin)", "to", "S Wannsee (Berlin)",
+                "at", "2026-12-18T07:01:00Z")).status()).isEqualTo(422);
+        assertThat(planner.asked).isEmpty();
+        assertThat(rows("rider.route_search")).isZero();
+    }
+
+    @Test
+    void saysWhenThePlannerDoesNotAnswer() throws Exception {
+        planner.status = 500;
+
+        var reply = search(ONE);
+
+        assertThat(reply.status()).isEqualTo(503);
+        assertThat(reply.body().get("error").asString()).isEqualTo("no answer from the route search");
+    }
+
+    @Test
+    void limitsSearchesPerPhoneAndPerDay() throws Exception {
+        register(TWO);
+        for (int i = 0; i < 3; i++) {
+            assertThat(search(ONE).status()).isEqualTo(200);
+        }
+        assertThat(search(ONE).body().get("error").asString()).isEqualTo("too many searches today");
+        assertThat(search(TWO).status()).isEqualTo(200);
+        assertThat(search(TWO).status()).isEqualTo(200);
+
+        assertThat(search(TWO).body().get("error").asString()).isEqualTo("no searches left today");
+
+        assertThat(planner.asked).hasSize(5);
+        owner.sql("UPDATE rider.route_search SET searched_at = searched_at - interval '1 day'").update();
+        assertThat(search(ONE).status()).isEqualTo(200);
+    }
+
+    @Test
+    void opensOnlyItsOwnSearch() throws Exception {
+        planner.options = List.of(twoChanges());
+        register(TWO);
+        var found = search(ONE).body();
+
+        assertThat(pick(TWO, found).status()).isEqualTo(410);
+        assertThat(call("POST", "/journeys", ONE, Map.of("search", found.get("search").asString(), "route", 1)).status()).isEqualTo(410);
+        assertThat(call("POST", "/journeys", ONE, Map.of("route", 0)).status()).isEqualTo(410);
+        long id = pick(ONE, found).body().get("id").asLong();
+        long watch = owner.sql("SELECT watch_id FROM rider.connection").query(Long.class).single();
+        assertThat(call("DELETE", "/connections/" + watch, ONE, null).status()).isEqualTo(404);
+        assertThat(call("DELETE", "/journeys/" + id, TWO, null).status()).isEqualTo(404);
+        assertThat(call("DELETE", "/journeys/" + id, ONE, null).status()).isEqualTo(204);
+        assertThat(rows("rider.connection")).isZero();
+        time.set("08:31");
+        assertThat(pick(ONE, found).status()).isEqualTo(410);
+    }
+
+    @Test
+    void countsTheChangesOfARouteAsOpen() throws Exception {
+        for (int walk = 60; walk <= 330; walk += 30) {
+            add(ONE, "08:10", "08:20", walk);
+        }
+        planner.options = List.of(twoChanges());
+
+        assertThat(pick(ONE, search(ONE).body()).status()).isEqualTo(409);
+        assertThat(rows("rider.journey")).isZero();
+    }
+
+    @Test
+    void deletesAJourneyADayAfterItEnded() throws Exception {
+        planner.options = List.of(twoChanges());
+        pick(ONE, search(ONE).body());
+        owner.sql("UPDATE rider.device SET created_at = ?").param(at("08:00").atOffset(ZoneOffset.UTC)).update();
+
+        assertThat(devices.deleteOld(at("09:00"))).isZero();
+        assertThat(journeys.deleteOld(at("09:20"))).isZero();
+        assertThat(journeys.deleteOld(at("09:22"))).isOne();
+        assertThat(rows("rider.connection")).isZero();
+        assertThat(devices.deleteOld(at("09:22"))).isOne();
+        assertThat(rows("rider.route_search")).isOne();
+    }
+
+    @Test
+    void namesTheBestWayOnInTheAlert() throws Exception {
+        long id = riskyRoute();
+        delay("u8-0810", "u8", U8_PLATFORM, "08:10", 180, "arrival");
+        planner.options = List.of(
+                FakePlanner.option("08:16", "08:55", m41(), s9()),
+                FakePlanner.option("08:20", "09:40", FakePlanner.trip("SUBWAY", "U7", U8_PLATFORM, "08:20", WANNSEE, "09:40")),
+                FakePlanner.option("08:22", "09:31", FakePlanner.trip("BUS", "171", BUS_STOP, "08:22", WANNSEE, "09:31")));
+
+        sender.sendAll();
+
+        assertThat(phone.received.getFirst().message().get("body").asString()).isEqualTo("About 30% chance to catch it. "
+                + "U8 arrives at 08:13, 3 min late. If you miss it, take the 171 at 08:22. You'd arrive at 09:31 instead of 09:21.");
+        assertThat(planner.asked.getLast().query()).containsEntry("fromPlace", "52.486,13.424")
+                .containsEntry("time", "2026-12-17T07:16:00Z");
+        var shown = call("GET", "/connections", ONE, null).body().get("journeys").get(0).get("changes").get(0).get("connection");
+        assertThat(shown.get("id").asLong()).isEqualTo(id);
+        assertThat(shown.get("wayOn").get("line").asString()).isEqualTo("171");
+        assertThat(shown.get("next").isNull()).isTrue();
+    }
+
+    @Test
+    void startsAgainWhereACancelledTripWouldHaveStarted() throws Exception {
+        riskyRoute();
+        cancel("u8-0810", "u8", U8_PLATFORM, "08:10", "arrival");
+        planner.options = List.of(
+                FakePlanner.option("08:04", "09:15", FakePlanner.trip("BUS", "171", BUS_END, "08:04", WANNSEE, "09:15")));
+
+        sender.sendAll();
+
+        assertThat(planner.asked.getLast().query()).containsEntry("fromPlace", "52.493,13.422")
+                .containsEntry("time", "2026-12-17T07:00:00Z");
+        assertThat(phone.received.getFirst().message().get("title").asString()).isEqualTo("U8 at 08:10 is cancelled");
+        assertThat(phone.received.getFirst().message().get("body").asString()).isEqualTo("It doesn't stop at U Hermannplatz. "
+                + "Take the 171 at 08:04 from U Schönleinstr.. You'd still arrive at 09:15.");
+    }
+
+    @Test
+    void sendsTheAlertWithoutAWayOnWhenThePlannerIsSlow() throws Exception {
+        riskyRoute();
+        planner.delay = Duration.ofSeconds(5);
+
+        Instant start = Instant.now();
+        sender.sendAll();
+
+        assertThat(Duration.between(start, Instant.now())).isLessThan(Duration.ofMillis(4500));
+        assertThat(phone.received.getFirst().message().get("body").asString()).endsWith("Next M41: 08:20.");
+    }
+
+    @Test
+    void keepsSearchesForAlerts() throws Exception {
+        riskyRoute();
+        owner.sql("INSERT INTO rider.route_search SELECT ? FROM generate_series(1, 5)").param(at("07:30").atOffset(ZoneOffset.UTC)).update();
+        int before = planner.asked.size();
+
+        sender.sendAll();
+
+        assertThat(planner.asked).hasSize(before);
+        assertThat(phone.received.getFirst().message().get("body").asString()).endsWith("Next M41: 08:20.");
+    }
+
+    @Test
     void servesThePageToAnyone() throws Exception {
         try (var client = HttpClient.newHttpClient()) {
             for (var file : Map.of("", "text/html", "app.js", "text/javascript", "text.js", "text/javascript",
@@ -510,6 +786,49 @@ class RiderTest {
         score(id, 10, 0.31);
         alert(id, 10, 0.31, "two in a row");
         return id;
+    }
+
+    private long riskyRoute() throws Exception {
+        planner.options = List.of(twoChanges());
+        long id = pick(ONE, search(ONE).body()).body().get("changes").get(0).get("connection").get("id").asLong();
+        subscribe(ONE, "one");
+        phone.received.clear();
+        score(id, 10, 0.31);
+        alert(id, 10, 0.31, "two in a row");
+        return id;
+    }
+
+    private static String u8() {
+        return FakePlanner.trip("SUBWAY", "U8", BUS_END, "08:08", U8_PLATFORM, "08:10");
+    }
+
+    private static String m41() {
+        return FakePlanner.trip("BUS", "M41", BUS_STOP, "08:15", BUS_END, "08:50");
+    }
+
+    private static String s9() {
+        return FakePlanner.trip("SUBURBAN", "S9", NEARBY, "08:55", WANNSEE, "09:20");
+    }
+
+    private static String twoChanges() {
+        return FakePlanner.option("08:05", "09:21", FakePlanner.walk(120), u8(), FakePlanner.walk(60), m41(), FakePlanner.walk(200), s9(),
+                FakePlanner.walk(60));
+    }
+
+    private Reply search(String token) throws Exception {
+        return search(token, "U Schönleinstr. (Berlin)", "S Wannsee (Berlin)", null);
+    }
+
+    private Reply search(String token, String from, String to, Integer walk) throws Exception {
+        var body = new HashMap<String, Object>();
+        body.put("from", from);
+        body.put("to", to);
+        body.put("walkSeconds", walk);
+        return call("POST", "/routes", token, body);
+    }
+
+    private Reply pick(String token, JsonNode found) throws Exception {
+        return call("POST", "/journeys", token, Map.of("search", found.get("search").asString(), "route", 0));
     }
 
     private void register(String token) throws Exception {
@@ -613,7 +932,7 @@ class RiderTest {
         return URLEncoder.encode(text, StandardCharsets.UTF_8);
     }
 
-    private static Instant at(String clock) {
+    static Instant at(String clock) {
         return LocalDateTime.parse("2026-12-17T" + clock).atZone(ZoneId.of("Europe/Berlin")).toInstant();
     }
 
@@ -621,10 +940,14 @@ class RiderTest {
         try (var connection = DriverManager.getConnection(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
                 var statement = connection.createStatement();
                 var files = Files.list(Path.of(service, "src/main/resources/db/migration"))) {
-            for (Path file : files.sorted().toList()) {
+            for (Path file : files.sorted(Comparator.comparingInt(RiderTest::version)).toList()) {
                 statement.execute(Files.readString(file));
             }
         }
+    }
+
+    private static int version(Path file) {
+        return Integer.parseInt(file.getFileName().toString().replaceFirst("V(\\d+)__.*", "$1"));
     }
 
     private static void loadTimetable() throws IOException {
@@ -634,13 +957,21 @@ class RiderTest {
         owner.sql("CREATE TABLE gtfs_stop_time_1 PARTITION OF gtfs_stop_time FOR VALUES IN (1)").update();
         owner.sql("""
                 INSERT INTO gtfs_route (feed_id, route_id, route_short_name, route_type)
-                VALUES (1, 'u8', 'U8', 400), (1, 'm41', 'M41', 700)""").update();
+                VALUES (1, 'u8', 'U8', 400), (1, 'm41', 'M41', 700), (1, 's9', 'S9', 109)""").update();
         owner.sql("""
                 INSERT INTO gtfs_stop (feed_id, stop_id, stop_name, parent_station, platform_code) VALUES
                   (1, 'de:11000:900078101', 'U Hermannplatz (Berlin)', NULL, NULL),
                   (1, 'de:11000:900078101::3', 'U Hermannplatz (Berlin)', 'de:11000:900078101', '1 (U8)'),
                   (1, 'de:11000:900078170::1', 'U Hermannplatz (Berlin)', NULL, 'Pos. 7'),
-                  (1, 'de:11000:900012103::1', 'U Schönleinstr. (Berlin)', NULL, NULL)""").update();
+                  (1, 'de:11000:900012103::1', 'U Schönleinstr. (Berlin)', NULL, NULL),
+                  (1, 'de:11000:900012199::1', 'S Nearby (Berlin)', NULL, NULL),
+                  (1, 'de:11000:900053301::1', 'S Wannsee (Berlin)', NULL, NULL)""").update();
+        owner.sql("""
+                UPDATE gtfs_stop s SET stop_lat = p.lat, stop_lon = p.lon
+                FROM (VALUES ('900078101::3', 52.486, 13.424), ('900078170::1', 52.487, 13.425),
+                             ('900012103::1', 52.493, 13.422), ('900012199::1', 52.49, 13.41),
+                             ('900053301::1', 52.421, 13.179)) p (stop, lat, lon)
+                WHERE s.stop_id = 'de:11000:' || p.stop""").update();
         owner.sql("""
                 INSERT INTO gtfs_transfer (feed_id, from_stop_id, to_stop_id, transfer_type, min_transfer_time)
                 VALUES (1, 'de:11000:900078101::3', 'de:11000:900078170::1', 2, 180)""").update();
@@ -653,6 +984,7 @@ class RiderTest {
         for (String departure : List.of("08:12", "08:15", "08:20", "08:25", "08:40")) {
             trip("m41-" + departure.replace(":", ""), "m41", BUS_STOP, departure, BUS_END, "08:50");
         }
+        trip("s9-0855", "s9", NEARBY, "08:55", WANNSEE, "09:20");
     }
 
     private static void trip(String id, String route, String from, String departure, String to, String arrival) {

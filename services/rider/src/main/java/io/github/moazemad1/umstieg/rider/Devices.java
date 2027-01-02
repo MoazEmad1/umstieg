@@ -65,11 +65,12 @@ public class Devices {
     int deleteOld(Instant before) {
         int connections = jdbc.sql("""
                 DELETE FROM rider.connection c USING engine.watch w
-                WHERE w.watch_id = c.watch_id AND w.b_dep_plan < ?""")
+                WHERE w.watch_id = c.watch_id AND c.journey_id IS NULL AND w.b_dep_plan < ?""")
                 .param(before.atOffset(ZoneOffset.UTC)).update();
         return connections + jdbc.sql("""
                 DELETE FROM rider.device d
-                WHERE d.created_at < ? AND NOT EXISTS (SELECT 1 FROM rider.connection c WHERE c.device_id = d.device_id)""")
+                WHERE d.created_at < ? AND NOT EXISTS (SELECT 1 FROM rider.connection c WHERE c.device_id = d.device_id)
+                  AND NOT EXISTS (SELECT 1 FROM rider.journey j WHERE j.device_id = d.device_id)""")
                 .param(before.atOffset(ZoneOffset.UTC)).update();
     }
 }

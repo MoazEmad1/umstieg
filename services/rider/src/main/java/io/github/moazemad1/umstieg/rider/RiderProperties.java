@@ -7,7 +7,7 @@ import java.util.Locale;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("rider")
-public record RiderProperties(String code, Push push) {
+public record RiderProperties(String code, Push push, Routes routes) {
 
     private static final int SHORTEST_CODE = 8;
 
@@ -15,6 +15,9 @@ public record RiderProperties(String code, Push push) {
         if (code == null || code.length() < SHORTEST_CODE) {
             throw new IllegalArgumentException("rider.code needs at least " + SHORTEST_CODE + " characters");
         }
+    }
+
+    public record Routes(String url, String agent, int perDay, int keptForAlerts, int perPhone) {
     }
 
     public record Push(String publicKey, String privateKey, String contact, List<String> services) {

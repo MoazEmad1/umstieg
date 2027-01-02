@@ -126,7 +126,7 @@ export function problem(reason) {
     'wrong code': "That code isn't right.",
     'too many wrong codes, try again in a minute': 'Too many wrong codes. Try again in a minute.',
     'arrives too soon': 'That trip arrives in less than 5 minutes. Pick a later one.',
-    'five connections are open already': 'You already have five open connections. Remove one first.',
+    'too many open changes': 'You already have ten open changes. Remove one first.',
     'unknown arrival': 'That trip is no longer in the timetable. Please start again.',
     'unknown departure': 'That departure is no longer available. Please pick another one.',
     offline: "I can't reach the server. Check your connection and try again.",

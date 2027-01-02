@@ -104,7 +104,7 @@ test('admits when the live data is old', () => {
 
 test('explains what the server refuses', () => {
   for (const reason of ['wrong code', 'too many wrong codes, try again in a minute', 'arrives too soon',
-    'five connections are open already', 'unknown arrival', 'unknown departure', 'offline']) {
+    'too many open changes', 'unknown arrival', 'unknown departure', 'offline']) {
     assert.notEqual(problem(reason), problem('anything else'));
   }
 });

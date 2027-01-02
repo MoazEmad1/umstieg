@@ -18,6 +18,12 @@ spring:
 
 rider:
   code: ${RIDER_CODE:}
+  routes:
+    url: https://api.transitous.org
+    agent: umstieg/1.0 (+https://github.com/MoazEmad1/umstieg)
+    per-day: 600
+    kept-for-alerts: 100
+    per-phone: 30
   push:
     public-key: ${RIDER_PUSH_PUBLIC_KEY:}
     private-key: ${RIDER_PUSH_PRIVATE_KEY:}

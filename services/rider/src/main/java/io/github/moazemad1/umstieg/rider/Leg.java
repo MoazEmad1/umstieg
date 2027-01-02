@@ -2,6 +2,7 @@ package io.github.moazemad1.umstieg.rider;
 
 import java.time.Instant;
 
+import io.github.moazemad1.umstieg.rider.LiveTimes.Board;
 import io.github.moazemad1.umstieg.rider.LiveTimes.Live;
 import io.github.moazemad1.umstieg.timetable.Arrival;
 import io.github.moazemad1.umstieg.timetable.Departure;
@@ -30,7 +31,8 @@ record Leg(
                 b.platform(), b.planned(), live.expected(), live.cancelled());
     }
 
-    Leg with(Live live) {
+    Leg with(Board board) {
+        Live live = board.get(routeId, stopId, planned);
         return new Leg(routeId, stopId, lastStopId, station, line, mode, towards, platform, planned, live.expected(),
                 live.cancelled());
     }

@@ -5,6 +5,7 @@ import java.security.GeneralSecurityException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.locks.LockSupport;
 
 import org.slf4j.Logger;
@@ -51,7 +52,13 @@ class Api {
     record Subscribed(Test test) {
     }
 
-    record Overview(Instant checkedAt, List<Connection> connections) {
+    record Overview(Instant checkedAt, List<Journey> journeys, List<Connection> connections) {
+    }
+
+    record Search(String from, String to, Instant at, Integer walkSeconds) {
+    }
+
+    record Pick(UUID search, int route) {
     }
 
     record Trip(String routeId, String stopId, Instant planned, String lastStopId) {
@@ -65,15 +72,17 @@ class Api {
     private final Devices devices;
     private final CurrentTimetable timetable;
     private final Connections connections;
+    private final Journeys journeys;
     private final PushSender push;
 
     Api(RiderProperties properties, CodeCheck code, Devices devices, CurrentTimetable timetable,
-            Connections connections, PushSender push) {
+            Connections connections, Journeys journeys, PushSender push) {
         this.properties = properties;
         this.code = code;
         this.devices = devices;
         this.timetable = timetable;
         this.connections = connections;
+        this.journeys = journeys;
         this.push = push;
     }
 
@@ -93,6 +102,7 @@ class Api {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void forget(@RequestAttribute(DeviceCheck.DEVICE) byte[] device) {
         devices.delete(device);
+        journeys.forget(device);
     }
 
     @PutMapping("/subscription")
@@ -128,7 +138,27 @@ class Api {
 
     @GetMapping("/connections")
     Overview connections(@RequestAttribute(DeviceCheck.DEVICE) byte[] device) {
-        return new Overview(connections.checkedAt(), connections.list(device));
+        return new Overview(connections.checkedAt(), journeys.list(device),
+                connections.list(device).stream().filter(c -> c.journeyId() == null).toList());
+    }
+
+    @PostMapping("/routes")
+    Journeys.Found routes(@RequestAttribute(DeviceCheck.DEVICE) byte[] device, @RequestBody Search search) {
+        return journeys.search(device, search.from(), search.to(), search.at(), search.walkSeconds());
+    }
+
+    @PostMapping("/journeys")
+    @ResponseStatus(HttpStatus.CREATED)
+    Journey add(@RequestAttribute(DeviceCheck.DEVICE) byte[] device, @RequestBody Pick pick) {
+        return journeys.add(device, pick.search(), pick.route());
+    }
+
+    @DeleteMapping("/journeys/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void removeJourney(@RequestAttribute(DeviceCheck.DEVICE) byte[] device, @PathVariable long id) {
+        if (!journeys.remove(device, id)) {
+            throw new Refused(HttpStatus.NOT_FOUND, "unknown journey");
+        }
     }
 
     @PostMapping("/connections")

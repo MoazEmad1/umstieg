@@ -20,6 +20,7 @@ import io.github.moazemad1.umstieg.timetable.Arrival;
 import io.github.moazemad1.umstieg.timetable.Departure;
 import io.github.moazemad1.umstieg.timetable.Mode;
 import io.github.moazemad1.umstieg.timetable.Station;
+import tools.jackson.databind.json.JsonMapper;
 
 public class Connections {
 
@@ -29,7 +30,7 @@ public class Connections {
     private static final Duration LONGEST_WALK = Duration.ofMinutes(30);
     private static final Duration SPARE = Duration.ofMinutes(10);
     private static final Duration NEXT_WITHIN = Duration.ofMinutes(90);
-    private static final int MOST_OPEN = 5;
+    private static final int MOST_OPEN = 10;
     static final Duration KEPT = Duration.ofDays(1);
 
     private static final String SELECT = """
@@ -47,21 +48,23 @@ public class Connections {
             """;
 
     private record Row(long id, Leg arrival, Leg departure, int walkSeconds, Double p, Integer minutes,
-            Instant cancelledAt, Instant alertedAt, boolean atRisk) {
+            Instant cancelledAt, Instant alertedAt, boolean atRisk, Long journeyId, Integer change, Way wayOn) {
     }
 
     private final JdbcClient jdbc;
     private final TransactionTemplate transactions;
     private final CurrentTimetable current;
     private final LiveTimes live;
+    private final JsonMapper json;
     private final Clock clock;
 
     public Connections(JdbcClient jdbc, TransactionTemplate transactions, CurrentTimetable current, LiveTimes live,
-            Clock clock) {
+            JsonMapper json, Clock clock) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.current = current;
         this.live = live;
+        this.json = json;
         this.clock = clock;
     }
 
@@ -105,7 +108,7 @@ public class Connections {
     Connection add(byte[] device, String aRoute, String aStop, Instant aPlanned, String bRoute, String bStop,
             Instant bPlanned, String bLastStop, Integer walkSeconds) {
         Leg arrival = arrival(aRoute, aStop, aPlanned);
-        if (arrival.time().isBefore(clock.instant().plus(SOONEST))) {
+        if (tooSoon(arrival)) {
             throw new Refused(HttpStatus.UNPROCESSABLE_CONTENT, "arrives too soon");
         }
         Choice choice = departures(arrival).stream()
@@ -114,24 +117,45 @@ public class Connections {
                 .findFirst()
                 .orElseThrow(() -> new Refused(HttpStatus.UNPROCESSABLE_CONTENT, "unknown departure"));
         int walk = walkSeconds == null ? choice.walkSeconds() : walkSeconds;
-        if (walk != choice.walkSeconds() && (walk < 60 || walk > 420)) {
-            throw new Refused(HttpStatus.UNPROCESSABLE_CONTENT, "walk time must be 1 to 7 minutes");
+        if (walk != choice.walkSeconds()) {
+            requireWalk(walk);
         }
-        long id = transactions.execute(status -> insert(device, arrival, choice.departure(), walk));
+        long id = transactions.execute(status -> addOnce(device, arrival, choice.departure(), walk));
         return find(device, id).orElseThrow();
     }
 
-    private long insert(byte[] device, Leg a, Leg b, int walk) {
-        jdbc.sql("SELECT 1 FROM rider.device WHERE device_id = ? FOR UPDATE").param(device).query(Integer.class).single();
-        List<Row> open = rows(device, clock.instant());
-        for (Row row : open) {
-            if (same(row.arrival(), a) && same(row.departure(), b) && row.walkSeconds() == walk) {
+    private long addOnce(byte[] device, Leg a, Leg b, int walk) {
+        lock(device);
+        for (Row row : rows(device, clock.instant())) {
+            if (row.journeyId() == null && same(row.arrival(), a) && same(row.departure(), b) && row.walkSeconds() == walk) {
                 return row.id();
             }
         }
-        if (open.size() >= MOST_OPEN) {
-            throw new Refused(HttpStatus.CONFLICT, "five connections are open already");
+        requireRoomFor(device, 1);
+        return insert(device, a, b, walk, null, null);
+    }
+
+    void lock(byte[] device) {
+        jdbc.sql("SELECT 1 FROM rider.device WHERE device_id = ? FOR UPDATE").param(device).query(Integer.class).single();
+    }
+
+    void requireRoomFor(byte[] device, int more) {
+        if (rows(device, clock.instant()).size() + more > MOST_OPEN) {
+            throw new Refused(HttpStatus.CONFLICT, "too many open changes");
         }
+    }
+
+    boolean tooSoon(Leg arrival) {
+        return arrival.time().isBefore(clock.instant().plus(SOONEST));
+    }
+
+    static void requireWalk(int seconds) {
+        if (seconds < 60 || seconds > 420) {
+            throw new Refused(HttpStatus.UNPROCESSABLE_CONTENT, "walk time must be 1 to 7 minutes");
+        }
+    }
+
+    long insert(byte[] device, Leg a, Leg b, int walk, Long journeyId, Integer change) {
         long id = jdbc.sql("""
                 INSERT INTO engine.watch (a_route_id, a_stop_id, a_arr_plan, b_route_id, b_stop_id, b_dep_plan,
                                           b_last_stop_id, walk_seconds)
@@ -141,10 +165,11 @@ public class Connections {
                 .query(Long.class).single();
         jdbc.sql("""
                 INSERT INTO rider.connection (watch_id, device_id, a_station, a_line, a_mode, a_towards, a_platform,
-                                              b_station, b_line, b_mode, b_towards, b_platform, walk_seconds)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")
+                                              b_station, b_line, b_mode, b_towards, b_platform, walk_seconds,
+                                              journey_id, change)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""")
                 .params(id, device, a.station(), a.line(), a.mode().name(), a.towards(), a.platform(),
-                        b.station(), b.line(), b.mode().name(), b.towards(), b.platform(), walk)
+                        b.station(), b.line(), b.mode().name(), b.towards(), b.platform(), walk, journeyId, change)
                 .update();
         return id;
     }
@@ -162,22 +187,27 @@ public class Connections {
         return rows(device, Instant.EPOCH).stream().filter(row -> row.id() == id).findFirst().map(this::view);
     }
 
+    void keepWayOn(long id, Way wayOn) {
+        jdbc.sql("UPDATE rider.connection SET way_on = ?::jsonb WHERE watch_id = ?")
+                .params(json.writeValueAsString(wayOn), id).update();
+    }
+
     boolean remove(byte[] device, long id) {
-        return jdbc.sql("DELETE FROM rider.connection WHERE device_id = ? AND watch_id = ?")
+        return jdbc.sql("DELETE FROM rider.connection WHERE device_id = ? AND watch_id = ? AND journey_id IS NULL")
                 .params(device, id).update() == 1;
     }
 
     private Connection view(Row row) {
         Leg a = row.arrival().with(live.board(Event.ARRIVAL, List.of(row.arrival().stopId()),
-                row.arrival().planned(), row.arrival().planned())
-                .get(row.arrival().routeId(), row.arrival().stopId(), row.arrival().planned()));
+                row.arrival().planned(), row.arrival().planned()));
         Leg b = row.departure().with(live.board(Event.DEPARTURE, List.of(row.departure().stopId()),
-                row.departure().planned(), row.departure().planned())
-                .get(row.departure().routeId(), row.departure().stopId(), row.departure().planned()));
+                row.departure().planned(), row.departure().planned()));
         State state = state(row, a, b);
-        boolean needsNext = state == State.AT_RISK || state == State.CANCELLED && !a.cancelled();
+        boolean needsNext = row.wayOn() == null
+                && (state == State.AT_RISK || state == State.CANCELLED && !a.cancelled());
         return new Connection(row.id(), state, a, b, row.walkSeconds(), Connection.rounded(row.p()), row.minutes(),
-                row.alertedAt(), needsNext ? next(a, b, row.walkSeconds()).orElse(null) : null);
+                row.alertedAt(), needsNext ? next(a, b, row.walkSeconds()).orElse(null) : null, row.wayOn(), row.journeyId(),
+                row.change());
     }
 
     private State state(Row row, Leg a, Leg b) {
@@ -241,7 +271,10 @@ public class Connections {
                 rs.getObject("minutes", Integer.class),
                 instant(rs.getObject("cancelled_at", OffsetDateTime.class)),
                 instant(rs.getObject("alerted_at", OffsetDateTime.class)),
-                rs.getBoolean("at_risk")))
+                rs.getBoolean("at_risk"),
+                rs.getObject("journey_id", Long.class),
+                rs.getObject("change", Integer.class),
+                rs.getString("way_on") == null ? null : json.readValue(rs.getString("way_on"), Way.class)))
                 .list();
     }
 

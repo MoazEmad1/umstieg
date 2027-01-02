@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.concurrent.Executors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,13 +24,16 @@ public class AlertSender {
 
     private final JdbcClient jdbc;
     private final Connections connections;
+    private final Journeys journeys;
     private final Devices devices;
     private final PushSender push;
     private final Clock clock;
 
-    public AlertSender(JdbcClient jdbc, Connections connections, Devices devices, PushSender push, Clock clock) {
+    public AlertSender(JdbcClient jdbc, Connections connections, Journeys journeys, Devices devices, PushSender push,
+            Clock clock) {
         this.jdbc = jdbc;
         this.connections = connections;
+        this.journeys = journeys;
         this.devices = devices;
         this.push = push;
         this.clock = clock;
@@ -37,13 +41,21 @@ public class AlertSender {
 
     @Scheduled(fixedDelayString = "${rider.send-every:PT2S}")
     void sendAll() {
-        for (Waiting alert : waiting()) {
-            try {
-                send(alert);
-            } catch (RuntimeException e) {
-                log.warn("alert watch={} not sent", alert.watchId(), e);
-                failed(alert, e.getClass().getSimpleName());
-            }
+        List<Waiting> waiting = waiting();
+        if (waiting.isEmpty()) {
+            return;
+        }
+        try (var threads = Executors.newVirtualThreadPerTaskExecutor()) {
+            waiting.forEach(alert -> threads.submit(() -> trySending(alert)));
+        }
+    }
+
+    private void trySending(Waiting alert) {
+        try {
+            send(alert);
+        } catch (RuntimeException e) {
+            log.warn("alert watch={} not sent", alert.watchId(), e);
+            failed(alert, e.getClass().getSimpleName());
         }
     }
 
@@ -61,6 +73,13 @@ public class AlertSender {
         if (connection.state() == Connection.State.TAKEN_BACK) {
             failed(alert, "cancellation taken back");
             return;
+        }
+        if (connection.journeyId() != null && connection.wayOn() == null) {
+            Way wayOn = journeys.wayOn(alert.device(), connection).orElse(null);
+            if (wayOn != null) {
+                connections.keepWayOn(connection.id(), wayOn);
+                connection = connections.find(alert.device(), alert.watchId()).orElse(connection);
+            }
         }
         Answer answer = push.send(alert.to(), AlertText.of(connection), Duration.between(clock.instant(), leaves));
         switch (answer.result()) {
