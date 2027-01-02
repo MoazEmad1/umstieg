@@ -60,6 +60,15 @@ class StationSearchTest {
     }
 
     @Test
+    void putsAStationBeforeItsSideStops() {
+        var stations = new StationSearch(List.of(station("S+U Alexanderplatz Bhf/Memhardstr. (Berlin)", 9),
+                station("S+U Alexanderplatz Bhf (Berlin)", 6), station("Kino/Alexanderplatz (Berlin)", 1)));
+
+        assertThat(stations.search("alexanderpl", 5)).extracting(Station::name).containsExactly(
+                "S+U Alexanderplatz Bhf (Berlin)", "Kino/Alexanderplatz (Berlin)", "S+U Alexanderplatz Bhf/Memhardstr. (Berlin)");
+    }
+
+    @Test
     void needsEveryWord() {
         assertThat(search.search("hermannplatz cottbus", 5)).isEmpty();
         assertThat(search.search("  ,. ", 5)).isEmpty();

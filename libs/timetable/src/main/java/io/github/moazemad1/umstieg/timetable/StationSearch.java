@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 public class StationSearch {
 
@@ -21,16 +22,17 @@ public class StationSearch {
             "bhf", "bahnhof",
             "bahnhof", "bhf");
 
-    private record Entry(Station station, List<Set<String>> words) {
+    private record Entry(Station station, List<Set<String>> words, boolean sideStop) {
     }
 
-    private record Match(Station station, long exact) {
+    private record Match(Station station, long exact, boolean sideStop) {
     }
 
     private final List<Entry> entries;
 
     public StationSearch(Collection<Station> stations) {
-        this.entries = stations.stream().map(s -> new Entry(s, words(s.name()))).toList();
+        Set<String> names = stations.stream().map(s -> withoutCity(s.name())).collect(Collectors.toSet());
+        this.entries = stations.stream().map(s -> new Entry(s, words(s.name()), isSideStop(s.name(), names))).toList();
     }
 
     public List<Station> search(String text, int limit) {
@@ -42,17 +44,27 @@ public class StationSearch {
         for (Entry entry : entries) {
             if (typed.stream().allMatch(t -> entry.words().stream().anyMatch(w -> startsWith(w, t)))) {
                 long exact = typed.stream().filter(t -> entry.words().stream().anyMatch(w -> w.contains(t))).count();
-                matches.add(new Match(entry.station(), exact));
+                matches.add(new Match(entry.station(), exact, entry.sideStop()));
             }
         }
         return matches.stream()
                 .sorted(Comparator.comparingLong(Match::exact).reversed()
+                        .thenComparing(Match::sideStop)
                         .thenComparing(m -> -m.station().stopIds().size())
                         .thenComparing(m -> m.station().name().length())
                         .thenComparing(m -> m.station().name()))
                 .limit(limit)
                 .map(Match::station)
                 .toList();
+    }
+
+    private static boolean isSideStop(String name, Set<String> names) {
+        int slash = name.indexOf('/');
+        return slash > 0 && names.contains(name.substring(0, slash));
+    }
+
+    private static String withoutCity(String name) {
+        return name.replace(" (Berlin)", "");
     }
 
     private static boolean startsWith(Set<String> spellings, String typed) {
