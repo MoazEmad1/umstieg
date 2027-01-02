@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.moazemad1.umstieg",
+      "sha256_cert_fingerprints": ["6F:EB:05:82:26:54:3F:5A:49:4A:3F:09:86:31:A0:42:32:6A:F1:D3:32:2D:96:85:58:2D:8A:20:E0:0B:5B:61"]
+    }
+  }
+]

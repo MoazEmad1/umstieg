@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="name">umstieg</string>
+    <string name="asset_statements" translatable="false">
+        [{
+            \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+            \"target\": {
+                \"namespace\": \"web\",
+                \"site\": \"https://umstieg.swedencentral.cloudapp.azure.com\"
+            }
+        }]
+    </string>
+    <color name="ground">#eef1f4</color>
+    <color name="ground_dark">#0e151c</color>
+    <color name="icon_ground">#14202e</color>
+</resources>

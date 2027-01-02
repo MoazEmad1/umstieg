@@ -27,3 +27,8 @@ These parts of 0021 stay: it only offers connections the engine can score, what 
 The machine that collects my data now has an open port. If that causes trouble, I close it, and collecting and scoring go on without the app.
 
 A rider who doesn't allow notifications gets no alert, so the app has to say so clearly. I have to check on a real iPhone and a real Android phone that an alert arrives with the screen locked, and how fast.
+
+## Added on 2 January
+On Android, umstieg can also be installed from an APK. It's a thin shell around the same web app. It opens the page in Chrome without the address bar, and Chrome passes the notifications on to it. There's no code of mine in it, only a manifest, an icon and Google's library for this, `androidbrowserhelper`. Chrome knows that the app and the page belong together because the server names the app's signing key in `/.well-known/assetlinks.json`.
+
+The key isn't in the repo. If I lose it, nobody can update the app, and everyone has to remove it and install a new one. An iPhone can't use the APK, so there it stays with the home screen.

@@ -469,7 +469,8 @@ class RiderTest {
         try (var client = HttpClient.newHttpClient()) {
             for (var file : Map.of("", "text/html", "app.js", "text/javascript", "text.js", "text/javascript",
                     "sw.js", "text/javascript", "style.css", "text/css", "icon-180.png", "image/png",
-                    "manifest.json", "application/json").entrySet()) {
+                    "manifest.json", "application/json",
+                    ".well-known/assetlinks.json", "application/json").entrySet()) {
                 var response = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/" + file.getKey())).build(),
                         HttpResponse.BodyHandlers.ofString());
 

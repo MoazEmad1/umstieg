@@ -1,4 +1,4 @@
-.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load gtfs-upload gtfs-download trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines model calibration unseen fitting constraints repair uncertainty weekend sharpness recent live walk modes decision hold feed-table final-transfers final engine-model engine engine-image history draw rider rider-role rider-keys engine-day-riders engine-day engine-day-report engine-morning engine-morning-report server
+.PHONY: up down clean logs test collector collector-pull pack upload download analyse gtfs-load gtfs-upload gtfs-download trip-export trip-load trip-report forecast-report replay sink e2e py-test transfers baselines model calibration unseen fitting constraints repair uncertainty weekend sharpness recent live walk modes decision hold feed-table final-transfers final engine-model engine engine-image history draw rider rider-role rider-keys apk engine-day-riders engine-day engine-day-report engine-morning engine-morning-report server
 
 up: .env
 	docker compose up -d --wait
@@ -214,6 +214,10 @@ rider-role: .env
 
 rider-keys: .env
 	docker compose --profile rider run --rm --no-deps --build rider keys
+
+apk: .env
+	set -a && . ./.env && set +a && ./gradlew -p android assembleRelease
+	mkdir -p data && cp android/build/outputs/apk/release/umstieg-android-release.apk data/umstieg.apk
 
 engine-day-riders: .env
 	mkdir -p data/0024/run
