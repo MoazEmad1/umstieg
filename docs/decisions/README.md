@@ -22,4 +22,5 @@ Short records of why things are the way they are. I don't add a new tool or serv
 - [0018](0018-alternatives-from-the-vbb-api.md) Alternatives from VBB's official API
 - [0019](0019-phase-3-on-a-larger-azure-vm.md) Phase 3 on a larger Azure VM
 - [0020](0020-alert-engine.md) The alert engine
-- [0021](0021-a-telegram-bot-for-riders.md) A Telegram bot for riders
+- [0021](0021-a-telegram-bot-for-riders.md) A Telegram bot for riders (superseded by 0022)
+- [0022](0022-a-web-app-on-the-home-screen.md) A web app on the home screen

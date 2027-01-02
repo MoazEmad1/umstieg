@@ -1,6 +1,6 @@
 # 0021: A Telegram bot for riders
 
-Status: Accepted · 2027-01-01
+Status: Superseded by [0022](0022-a-web-app-on-the-home-screen.md) · 2027-01-02
 
 ## Context
 The engine from 0020 runs on the server now, but nobody can add a connection, and alerts stop in the outbox table. I need a way for a rider to pick a connection, and a way to reach them about ten minutes before it breaks, with the phone in their pocket.
