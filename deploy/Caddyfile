@@ -1,0 +1,20 @@
+{
+	admin off
+	auto_https disable_redirects
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$RIDER_HOST} {
+	tls {
+		issuer acme {
+			disable_http_challenge
+		}
+	}
+	encode
+	request_body {
+		max_size 16KB
+	}
+	reverse_proxy rider:8080
+}

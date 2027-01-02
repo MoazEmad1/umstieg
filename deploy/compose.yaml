@@ -63,8 +63,25 @@ services:
     mem_limit: 384m
     logging: *logging
 
+  caddy:
+    image: caddy:2.11.9-alpine
+    profiles: [public]
+    environment:
+      RIDER_HOST: ${RIDER_HOST:-}
+    ports:
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    mem_limit: 128m
+    restart: unless-stopped
+    logging: *logging
+
   history:
     image: ghcr.io/moazemad1/umstieg-engine:${IMAGE_TAG:-latest}
 
   draw:
     image: ghcr.io/moazemad1/umstieg-engine:${IMAGE_TAG:-latest}
+
+volumes:
+  caddydata:
